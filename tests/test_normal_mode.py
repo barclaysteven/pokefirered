@@ -44,8 +44,8 @@ class Legendaries(unittest.TestCase):
     def test_mew_is_one_time_and_obeys(self):
         wild = read("src/wild_encounter.c")
         self.assertIn("MON_DATA_MODERN_FATEFUL_ENCOUNTER", wild)
-        self.assertIn("FlagSet(FLAG_FOUGHT_MEW)", wild)
-        self.assertIn("RecordMewBattleOutcome();", read("src/battle_setup.c"))
+        self.assertIn("{SPECIES_MEW, MAP_VICTORY_ROAD_1F,", read("src/data/pokemon/special_encounters.h"))
+        self.assertIn("RecordSpecialEncounterOutcome();", read("src/battle_setup.c"))
 
 
 class KantoDex(unittest.TestCase):

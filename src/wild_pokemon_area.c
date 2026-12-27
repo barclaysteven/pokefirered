@@ -171,7 +171,8 @@ s32 GetSpeciesPokedexAreaMarkers(u16 species, struct Subsprite * subsprites)
     s32 alteringCaveNum;
     s32 i;
 
-    if (GetRoamerIndex(species) >= 0)
+    // Only a beast already roaming in an older save uses the roamer marker.
+    if (GetRoamerIndex(species) >= 0 && gSaveBlock1Ptr->roamer.active)
         return GetRoamerPokedexAreaMarkers(species, subsprites);
 
     seviiAreas = GetUnlockedSeviiAreas();

@@ -48,6 +48,7 @@ static u16 WildEncounterRandom(void);
 static void AddToWildEncounterRateBuff(u8 encouterRate);
 
 #include "data/pokemon/type_groups.h"
+#include "data/pokemon/later_gen_pools.h"
 #include "data/wild_encounters.h"
 
 static const u8 sUnownLetterSlots[][LAND_WILD_COUNT] = {
@@ -270,37 +271,67 @@ enum
 #define WILD_CHECK_REPEL    0x1
 #define WILD_CHECK_KEEN_EYE 0x2
 
-// Mew turns up in place of a wild Pokemon on any floor of Victory Road.
-#define MEW_LEVEL 50
-#define MEW_ENCOUNTER_ODDS 20
+// Chance that a wild encounter on a legendary's map is the legendary.
+#define SPECIAL_ENCOUNTER_ODDS 20
+// Chance, once later species are about, that one replaces the Kanto pick.
+#define LATER_ODDS_NORMAL 2
+#define LATER_ODDS_EARLY_DEX 3
 
-static bool8 ShouldEncounterMew(u8 area)
+struct SpecialEncounter
+{
+    u16 species;
+    u16 map;
+    u8 encounterType;
+    u8 level;
+    u16 flag;
+};
+
+#include "data/pokemon/special_encounters.h"
+
+// The legendary waiting in this area of the current map, or NULL. Mew is there
+// from the start; the rest need the National Dex.
+static const struct SpecialEncounter *GetSpecialEncounter(u8 area)
 {
     u16 map = (gSaveBlock1Ptr->location.mapGroup << 8) | gSaveBlock1Ptr->location.mapNum;
+    u32 i;
 
-    if (area != WILD_AREA_LAND || FlagGet(FLAG_FOUGHT_MEW))
-        return FALSE;
-    if (map != MAP_VICTORY_ROAD_1F && map != MAP_VICTORY_ROAD_2F && map != MAP_VICTORY_ROAD_3F)
-        return FALSE;
-    return Random() % MEW_ENCOUNTER_ODDS == 0;
+    for (i = 0; i < ARRAY_COUNT(sSpecialEncounters); i++)
+    {
+        const struct SpecialEncounter *encounter = &sSpecialEncounters[i];
+        u8 wantedArea = encounter->encounterType == ENCOUNTER_WATER ? WILD_AREA_WATER : WILD_AREA_LAND;
+
+        if (encounter->map != map || area != wantedArea || FlagGet(encounter->flag))
+            continue;
+        if (encounter->species != SPECIES_MEW && !IsNationalPokedexEnabled())
+            continue;
+        return encounter;
+    }
+    return NULL;
 }
 
-static void GenerateMew(void)
+static void GenerateSpecialMon(const struct SpecialEncounter *encounter)
 {
     bool8 fatefulEncounter = TRUE;
 
-    GenerateWildMon(SPECIES_MEW, MEW_LEVEL, 0);
-    // Without this a caught Mew refuses to obey.
+    GenerateWildMon(encounter->species, encounter->level, 0);
+    // Without this a caught Mew or Deoxys refuses to obey.
     SetMonData(&gEnemyParty[0], MON_DATA_MODERN_FATEFUL_ENCOUNTER, &fatefulEncounter);
 }
 
-// Like the other legendaries, Mew is gone once caught or defeated. Running
-// away or blacking out leaves it to be found again.
-void RecordMewBattleOutcome(void)
+// A legendary is gone once caught or defeated. Running away or blacking out
+// leaves it to be found again.
+void RecordSpecialEncounterOutcome(void)
 {
-    if (GetMonData(&gEnemyParty[0], MON_DATA_SPECIES) == SPECIES_MEW
-     && (gBattleOutcome == B_OUTCOME_CAUGHT || gBattleOutcome == B_OUTCOME_WON))
-        FlagSet(FLAG_FOUGHT_MEW);
+    u16 species = GetMonData(&gEnemyParty[0], MON_DATA_SPECIES);
+    u32 i;
+
+    if (gBattleOutcome != B_OUTCOME_CAUGHT && gBattleOutcome != B_OUTCOME_WON)
+        return;
+    for (i = 0; i < ARRAY_COUNT(sSpecialEncounters); i++)
+    {
+        if (sSpecialEncounters[i].species == species)
+            FlagSet(sSpecialEncounters[i].flag);
+    }
 }
 
 // The type-based species pool for an area of a map, or NULL to use the
@@ -343,11 +374,63 @@ static const u16 *GetCurrentMapTypeGroupPool(u8 area, u32 *size)
     return GetTypeGroupPool(gSaveBlock1Ptr->location.mapGroup, gSaveBlock1Ptr->location.mapNum, area, size);
 }
 
+// Johto and Hoenn species for an area, or NULL. Normal mode has them on the
+// Sevii Islands once the story awards the National Dex; the other modes have
+// them everywhere from the start.
+static const u16 *GetLaterPool(u8 mapGroup, u8 mapNum, u8 area, u32 *size)
+{
+    u16 map = (mapGroup << 8) | mapNum;
+    const TypeGroupEncounter *table = gSeviiLaterPools;
+    u32 count = ARRAY_COUNT(gSeviiLaterPools);
+    EncounterType type;
+    u32 i;
+
+    if (!IsNationalPokedexEnabled() || area == WILD_AREA_ROCKS)
+        return NULL;
+    if (GameModeHasEarlyNationalDex(gSaveBlock2Ptr->gameMode))
+    {
+        table = gWorldLaterPools;
+        count = ARRAY_COUNT(gWorldLaterPools);
+    }
+    type = area == WILD_AREA_LAND ? ENCOUNTER_LAND : area == WILD_AREA_WATER ? ENCOUNTER_WATER : ENCOUNTER_FISHING;
+
+    for (i = 0; i < count; i++)
+    {
+        if (table[i].map == map && table[i].encounterType == type)
+        {
+            *size = table[i].typeGroupSize;
+            return table[i].typeGroup;
+        }
+    }
+    return NULL;
+}
+
+static const u16 *GetCurrentMapLaterPool(u8 area, u32 *size)
+{
+    return GetLaterPool(gSaveBlock1Ptr->location.mapGroup, gSaveBlock1Ptr->location.mapNum, area, size);
+}
+
+static bool8 RollForLaterSpecies(void)
+{
+    u8 odds = GameModeHasEarlyNationalDex(gSaveBlock2Ptr->gameMode) ? LATER_ODDS_EARLY_DEX : LATER_ODDS_NORMAL;
+
+    return Random() % odds == 0;
+}
+
 static u16 ChooseSpecies(const struct WildPokemonInfo * info, u8 area, u8 slot)
 {
     u32 size;
-    const u16 *pool = GetCurrentMapTypeGroupPool(area, &size);
+    const u16 *pool;
 
+    // The Tanoby chambers hold Unown, whose letter depends on the slot.
+    if (info->wildPokemon[slot].species == SPECIES_UNOWN && IsNationalPokedexEnabled() && Random() % 2 == 0)
+        return SPECIES_UNOWN;
+
+    pool = GetCurrentMapLaterPool(area, &size);
+    if (pool != NULL && RollForLaterSpecies())
+        return pool[Random() % size];
+
+    pool = GetCurrentMapTypeGroupPool(area, &size);
     if (pool != NULL)
         return pool[Random() % size];
     return info->wildPokemon[slot].species;
@@ -385,10 +468,27 @@ bool32 CanSpeciesAppearInWildHeader(const struct WildPokemonHeader * header, u16
     u32 area, i, size;
     const u16 *pool;
 
+    for (i = 0; i < ARRAY_COUNT(sSpecialEncounters); i++)
+    {
+        if (sSpecialEncounters[i].species == species
+         && sSpecialEncounters[i].map == ((header->mapGroup << 8) | header->mapNum))
+            return !FlagGet(sSpecialEncounters[i].flag);
+    }
+    if (species == SPECIES_UNOWN && header->landMonsInfo != NULL
+     && header->landMonsInfo->wildPokemon[0].species == SPECIES_UNOWN)
+        return IsNationalPokedexEnabled();
+
     for (area = 0; area < ARRAY_COUNT(sSlotCounts); area++)
     {
         if (infos[area] == NULL)
             continue;
+        pool = GetLaterPool(header->mapGroup, header->mapNum, area, &size);
+        if (pool != NULL)
+        {
+            for (i = 0; i < size; i++)
+                if (pool[i] == species)
+                    return TRUE;
+        }
         pool = GetTypeGroupPool(header->mapGroup, header->mapNum, area, &size);
         if (pool != NULL)
         {
@@ -410,6 +510,7 @@ static bool8 TryGenerateWildMon(const struct WildPokemonInfo * info, u8 area, u8
 {
     u8 slot = 0;
     u8 level;
+    const struct SpecialEncounter *special;
     switch (area)
     {
     case WILD_AREA_LAND:
@@ -422,11 +523,12 @@ static bool8 TryGenerateWildMon(const struct WildPokemonInfo * info, u8 area, u8
         slot = ChooseWildMonIndex_WaterRock();
         break;
     }
-    if (ShouldEncounterMew(area))
+    special = GetSpecialEncounter(area);
+    if (special != NULL && Random() % SPECIAL_ENCOUNTER_ODDS == 0)
     {
-        if (flags == WILD_CHECK_REPEL && !IsWildLevelAllowedByRepel(MEW_LEVEL))
+        if (flags == WILD_CHECK_REPEL && !IsWildLevelAllowedByRepel(special->level))
             return FALSE;
-        GenerateMew();
+        GenerateSpecialMon(special);
         return TRUE;
     }
     if (UsesScaledLevel(area))
@@ -453,6 +555,11 @@ static u16 GenerateFishingEncounter(const struct WildPokemonInfo * info, u8 rod)
         species = pool[Random() % TypeEncounterRodPoolSize(poolSize, rod)];
     else
         species = info->wildPokemon[slot].species;
+
+    // The Old Rod stays a Magikarp rod.
+    pool = GetCurrentMapLaterPool(WILD_AREA_FISHING, &poolSize);
+    if (pool != NULL && rod != 0 && RollForLaterSpecies())
+        species = pool[Random() % TypeEncounterRodPoolSize(poolSize, rod)];
     if (UsesScaledLevel(WILD_AREA_FISHING))
         level = ChooseTypeGroupLevel();
     else
