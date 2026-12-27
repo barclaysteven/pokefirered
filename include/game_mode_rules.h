@@ -1,0 +1,28 @@
+#ifndef GUARD_GAME_MODE_RULES_H
+#define GUARD_GAME_MODE_RULES_H
+
+// The mode chosen during Professor Oak's intro, and what each one changes.
+// No game state, so tests/ can compile this on the host.
+// Include after u8/u32 are defined.
+
+enum
+{
+    GAME_MODE_NORMAL, // must stay 0: saves made before modes existed read as this
+    GAME_MODE_TRAINER,
+    GAME_MODE_EXPLORER,
+    GAME_MODE_COUNT
+};
+
+static inline u32 GameModeStartingMoney(u8 mode)
+{
+    return mode == GAME_MODE_TRAINER ? 999999 : 3000;
+}
+
+// Whether the National Dex is usable from the start. This does not mean the
+// story has awarded it: scripts use IsNationalDexStoryUnlocked for that.
+static inline u8 GameModeHasEarlyNationalDex(u8 mode)
+{
+    return mode == GAME_MODE_TRAINER || mode == GAME_MODE_EXPLORER;
+}
+
+#endif // GUARD_GAME_MODE_RULES_H

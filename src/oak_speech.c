@@ -1,4 +1,5 @@
 #include "global.h"
+#include "game_mode_rules.h"
 #include "gflib.h"
 #include "decompress.h"
 #include "task.h"
@@ -25,6 +26,7 @@ enum
     WIN_INTRO_BOYGIRL,
     WIN_INTRO_YESNO,
     WIN_INTRO_NAMES,
+    WIN_INTRO_GAME_MODE,
     NUM_INTRO_WINDOWS,
 };
 
@@ -67,6 +69,9 @@ static void Task_OakSpeech_ReturnNidoranFToPokeBall(u8);
 static void Task_OakSpeech_TellMeALittleAboutYourself(u8);
 static void Task_OakSpeech_FadeOutOak(u8);
 static void Task_OakSpeech_AskPlayerGender(u8);
+static void Task_OakSpeech_ShowGameModeOptions(u8);
+static void Task_OakSpeech_HandleGameModeInput(u8);
+static void Task_OakSpeech_PrintGenderQuestion(u8);
 static void Task_OakSpeech_ShowGenderOptions(u8);
 static void Task_OakSpeech_HandleGenderInput(u8);
 static void Task_OakSpeech_ClearGenderWindows(u8);
@@ -110,6 +115,9 @@ extern const u8 gText_Controls[];
 extern const u8 gText_ABUTTONNext[];
 extern const u8 gText_ABUTTONNext_BBUTTONBack[];
 extern const u8 gText_Boy[];
+extern const u8 gText_ModeNormal[];
+extern const u8 gText_ModeTrainer[];
+extern const u8 gText_ModeExplorer[];
 extern const u8 gText_Girl[];
 extern const struct OamData gOamData_AffineOff_ObjBlend_32x32;
 extern const struct OamData gOamData_AffineOff_ObjNormal_32x32;
@@ -324,6 +332,16 @@ static const struct WindowTemplate sIntro_WindowTemplates[NUM_INTRO_WINDOWS + 1]
         .height = 10,
         .paletteNum = 15,
         .baseBlock = 1
+    },
+    [WIN_INTRO_GAME_MODE] =
+    {
+        .bg = 0,
+        .tilemapLeft = 17,
+        .tilemapTop = 7,
+        .width = 11,
+        .height = 6,
+        .paletteNum = 15,
+        .baseBlock = 342 // ends where the message box tiles begin (0x198)
     },
     DUMMY_WIN_TEMPLATE
 };
@@ -1278,10 +1296,56 @@ static void Task_OakSpeech_AskPlayerGender(u8 taskId)
         {
             tTrainerPicPosX = -60;
             ClearTrainerPic();
-            OakSpeechPrintMessage(gOakSpeech_Text_AskPlayerGender, sOakSpeechResources->textSpeed);
-            gTasks[taskId].func = Task_OakSpeech_ShowGenderOptions;
+            OakSpeechPrintMessage(gOakSpeech_Text_AskGameMode, sOakSpeechResources->textSpeed);
+            gTasks[taskId].func = Task_OakSpeech_ShowGameModeOptions;
         }
     }
+}
+
+static void Task_OakSpeech_ShowGameModeOptions(u8 taskId)
+{
+    static const u8 *const sModeNames[GAME_MODE_COUNT] = {
+        [GAME_MODE_NORMAL] = gText_ModeNormal,
+        [GAME_MODE_TRAINER] = gText_ModeTrainer,
+        [GAME_MODE_EXPLORER] = gText_ModeExplorer,
+    };
+    u8 windowId, i;
+
+    if (IsTextPrinterActive(WIN_INTRO_TEXTBOX))
+        return;
+
+    windowId = AddWindow(&sIntro_WindowTemplates[WIN_INTRO_GAME_MODE]);
+    gTasks[taskId].tMenuWindowId = windowId;
+    PutWindowTilemap(windowId);
+    DrawStdFrameWithCustomTileAndPalette(windowId, TRUE, GetStdWindowBaseTileNum(), 14);
+    FillWindowPixelBuffer(windowId, PIXEL_FILL(1));
+    sOakSpeechResources->textColor[0] = 1;
+    sOakSpeechResources->textColor[1] = 2;
+    sOakSpeechResources->textColor[2] = 3;
+    for (i = 0; i < GAME_MODE_COUNT; i++)
+        AddTextPrinterParameterized3(windowId, FONT_NORMAL, 8, 1 + 16 * i, sOakSpeechResources->textColor, 0, sModeNames[i]);
+    Menu_InitCursor(windowId, FONT_NORMAL, 0, 1, GetFontAttribute(FONT_NORMAL, FONTATTR_MAX_LETTER_HEIGHT) + 2, GAME_MODE_COUNT, 0);
+    CopyWindowToVram(windowId, COPYWIN_FULL);
+    gTasks[taskId].func = Task_OakSpeech_HandleGameModeInput;
+}
+
+static void Task_OakSpeech_HandleGameModeInput(u8 taskId)
+{
+    s8 input = Menu_ProcessInputNoWrapAround();
+
+    if (input == MENU_B_PRESSED || input == MENU_NOTHING_CHOSEN)
+        return;
+
+    gSaveBlock2Ptr->gameMode = input;
+    ClearStdWindowAndFrameToTransparent(gTasks[taskId].tMenuWindowId, TRUE);
+    RemoveWindow(gTasks[taskId].tMenuWindowId);
+    gTasks[taskId].func = Task_OakSpeech_PrintGenderQuestion;
+}
+
+static void Task_OakSpeech_PrintGenderQuestion(u8 taskId)
+{
+    OakSpeechPrintMessage(gOakSpeech_Text_AskPlayerGender, sOakSpeechResources->textSpeed);
+    gTasks[taskId].func = Task_OakSpeech_ShowGenderOptions;
 }
 
 static void Task_OakSpeech_ShowGenderOptions(u8 taskId)

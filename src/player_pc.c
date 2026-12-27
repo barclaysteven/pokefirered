@@ -1,4 +1,5 @@
 #include "global.h"
+#include "game_mode_rules.h"
 #include "gflib.h"
 #include "item.h"
 #include "task.h"
@@ -98,6 +99,11 @@ static const struct MenuAction sMenuActions_ItemPc[] = {
 };
 
 static const struct ItemSlot gNewGamePCItems[] = {
+    { ITEM_POTION, 1 },
+    { ITEM_NONE,   0 }
+};
+
+static const struct ItemSlot sTrainerModePCItems[] = {
     { ITEM_MASTER_BALL, 100 },
     { ITEM_MAX_POTION, 300 },
     { ITEM_MAX_ELIXIR, 300 },
@@ -165,6 +171,7 @@ static const struct WindowTemplate sWindowTemplate_ItemStorageSubmenu = {
 
 void NewGameInitPCItems(void)
 {
+    const struct ItemSlot * items = gSaveBlock2Ptr->gameMode == GAME_MODE_TRAINER ? sTrainerModePCItems : gNewGamePCItems;
     u8 i;
 
     for (i = 0, ClearPCItemSlots(); NEW_GAME_PC_ITEMS(i, PC_ITEM_ID) && NEW_GAME_PC_ITEMS(i, PC_QUANTITY) &&

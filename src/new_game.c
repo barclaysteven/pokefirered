@@ -1,4 +1,5 @@
 #include "global.h"
+#include "game_mode_rules.h"
 #include "gflib.h"
 #include "random.h"
 #include "overworld.h"
@@ -125,7 +126,7 @@ void NewGameInitData(void)
     ClearPokedexFlags();
     InitEventData();
     ResetFameChecker();
-    SetMoney(&gSaveBlock1Ptr->money, 999999);
+    SetMoney(&gSaveBlock1Ptr->money, GameModeStartingMoney(gSaveBlock2Ptr->gameMode));
     ResetGameStats();
     ClearPlayerLinkBattleRecords();
     InitHeracrossSizeRecord();

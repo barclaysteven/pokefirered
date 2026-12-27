@@ -1,5 +1,6 @@
 #include "global.h"
 #include "event_data.h"
+#include "game_mode_rules.h"
 #include "item_menu.h"
 #include "quest_log.h"
 
@@ -104,7 +105,7 @@ void EnableNationalPokedex(void)
     FlagSet(FLAG_SYS_NATIONAL_DEX);
 }
 
-bool32 IsNationalPokedexEnabled(void)
+bool32 IsNationalDexStoryUnlocked(void)
 {
     if (gSaveBlock2Ptr->pokedex.nationalMagic == 0xB9
             && VarGet(VAR_NATIONAL_DEX) == 0x6258
@@ -112,6 +113,12 @@ bool32 IsNationalPokedexEnabled(void)
         return TRUE;
 
     return FALSE;
+}
+
+// Whether the player can use the National Dex, which some modes allow early.
+bool32 IsNationalPokedexEnabled(void)
+{
+    return IsNationalDexStoryUnlocked() || GameModeHasEarlyNationalDex(gSaveBlock2Ptr->gameMode);
 }
 
 void DisableMysteryGift(void)
