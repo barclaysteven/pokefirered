@@ -72,5 +72,23 @@ int main(void)
             subprocess.run([binary], check=True)
 
 
+class RivalParties(unittest.TestCase):
+    def test_every_rival_starter_belongs_to_a_class_that_gets_swapped(self):
+        # A Kanto starter on the rival under another class would not be swapped.
+        trainers = (ROOT / "src/data/trainers.h").read_text()
+        parties = (ROOT / "src/data/trainer_parties.h").read_text()
+        kanto = {s for _, line in lines()[:3] for s in line}
+        swapped = {"TRAINER_CLASS_RIVAL_EARLY", "TRAINER_CLASS_RIVAL_LATE", "TRAINER_CLASS_CHAMPION"}
+        checked = 0
+        for name, block in re.findall(r"\[(TRAINER_(?:RIVAL|CHAMPION)_\w+)\] = \{(.*?)\n    \}", trainers, re.S):
+            party = re.search(r"(sParty_\w+)", block).group(1)
+            body = parties[parties.index(party + "[]"):]
+            body = body[:body.index("\n};")]
+            self.assertTrue(kanto & set(re.findall(r"SPECIES_\w+", body)), name)
+            self.assertIn(re.search(r"\.trainerClass = (\w+)", block).group(1), swapped, name)
+            checked += 1
+        self.assertEqual(checked, 27)
+
+
 if __name__ == "__main__":
     unittest.main()
