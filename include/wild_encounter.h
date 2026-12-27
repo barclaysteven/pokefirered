@@ -42,6 +42,7 @@ bool8 DoesCurrentMapHaveFishingMons(void);
 void FishingWildEncounter(u8 rod);
 u16 GetLocalWildMon(bool8 *isWaterMon);
 u16 GetLocalWaterMon(void);
+void RecordMewBattleOutcome(void);
 bool32 CanSpeciesAppearInWildHeader(const struct WildPokemonHeader * header, u16 species);
 bool8 UpdateRepelCounter(void);
 void DisableWildEncounters(bool8 state);

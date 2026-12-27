@@ -25,4 +25,10 @@ static inline u8 GameModeHasEarlyNationalDex(u8 mode)
     return mode == GAME_MODE_TRAINER || mode == GAME_MODE_EXPLORER;
 }
 
+// Whether wild levels follow the lead Pokemon instead of the original ones.
+static inline u8 GameModeScalesWildLevels(u8 mode)
+{
+    return mode == GAME_MODE_TRAINER || mode == GAME_MODE_EXPLORER;
+}
+
 #endif // GUARD_GAME_MODE_RULES_H

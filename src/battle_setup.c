@@ -24,6 +24,7 @@
 #include "field_message_box.h"
 #include "vs_seeker.h"
 #include "battle.h"
+#include "wild_encounter.h"
 #include "battle_transition.h"
 #include "battle_controllers.h"
 #include "constants/battle_setup.h"
@@ -421,6 +422,7 @@ static void StartPokedudeBattle(void)
 
 static void CB2_EndWildBattle(void)
 {
+    RecordMewBattleOutcome();
     CpuFill16(0, (void *)BG_PLTT, BG_PLTT_SIZE);
     ResetOamRange(0, 128);
     if (IsPlayerDefeated(gBattleOutcome) == TRUE)

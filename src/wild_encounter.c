@@ -2,6 +2,8 @@
 #include "random.h"
 #include "wild_encounter.h"
 #include "type_encounter_rules.h"
+#include "game_mode_rules.h"
+#include "battle.h"
 #include "event_data.h"
 #include "fieldmap.h"
 #include "random.h"
@@ -268,6 +270,39 @@ enum
 #define WILD_CHECK_REPEL    0x1
 #define WILD_CHECK_KEEN_EYE 0x2
 
+// Mew turns up in place of a wild Pokemon on any floor of Victory Road.
+#define MEW_LEVEL 50
+#define MEW_ENCOUNTER_ODDS 20
+
+static bool8 ShouldEncounterMew(u8 area)
+{
+    u16 map = (gSaveBlock1Ptr->location.mapGroup << 8) | gSaveBlock1Ptr->location.mapNum;
+
+    if (area != WILD_AREA_LAND || FlagGet(FLAG_FOUGHT_MEW))
+        return FALSE;
+    if (map != MAP_VICTORY_ROAD_1F && map != MAP_VICTORY_ROAD_2F && map != MAP_VICTORY_ROAD_3F)
+        return FALSE;
+    return Random() % MEW_ENCOUNTER_ODDS == 0;
+}
+
+static void GenerateMew(void)
+{
+    bool8 fatefulEncounter = TRUE;
+
+    GenerateWildMon(SPECIES_MEW, MEW_LEVEL, 0);
+    // Without this a caught Mew refuses to obey.
+    SetMonData(&gEnemyParty[0], MON_DATA_MODERN_FATEFUL_ENCOUNTER, &fatefulEncounter);
+}
+
+// Like the other legendaries, Mew is gone once caught or defeated. Running
+// away or blacking out leaves it to be found again.
+void RecordMewBattleOutcome(void)
+{
+    if (GetMonData(&gEnemyParty[0], MON_DATA_SPECIES) == SPECIES_MEW
+     && (gBattleOutcome == B_OUTCOME_CAUGHT || gBattleOutcome == B_OUTCOME_WON))
+        FlagSet(FLAG_FOUGHT_MEW);
+}
+
 // The type-based species pool for an area of a map, or NULL to use the
 // original wild_encounters.json slots.
 static const u16 *GetTypeGroupPool(u8 mapGroup, u8 mapNum, u8 area, u32 *size)
@@ -318,6 +353,15 @@ static u16 ChooseSpecies(const struct WildPokemonInfo * info, u8 area, u8 slot)
     return info->wildPokemon[slot].species;
 }
 
+// Whether an area's level comes from the lead Pokemon rather than its slot.
+static bool8 UsesScaledLevel(u8 area)
+{
+    u32 size;
+
+    return GameModeScalesWildLevels(gSaveBlock2Ptr->gameMode)
+        && GetCurrentMapTypeGroupPool(area, &size) != NULL;
+}
+
 static u8 ChooseTypeGroupLevel(void)
 {
     return TypeEncounterLevel(GetMonData(&gPlayerParty[0], MON_DATA_LEVEL), Random());
@@ -366,7 +410,6 @@ static bool8 TryGenerateWildMon(const struct WildPokemonInfo * info, u8 area, u8
 {
     u8 slot = 0;
     u8 level;
-    u32 poolSize;
     switch (area)
     {
     case WILD_AREA_LAND:
@@ -379,7 +422,14 @@ static bool8 TryGenerateWildMon(const struct WildPokemonInfo * info, u8 area, u8
         slot = ChooseWildMonIndex_WaterRock();
         break;
     }
-    if (GetCurrentMapTypeGroupPool(area, &poolSize) != NULL)
+    if (ShouldEncounterMew(area))
+    {
+        if (flags == WILD_CHECK_REPEL && !IsWildLevelAllowedByRepel(MEW_LEVEL))
+            return FALSE;
+        GenerateMew();
+        return TRUE;
+    }
+    if (UsesScaledLevel(area))
         level = ChooseTypeGroupLevel();
     else
         level = ChooseWildMonLevel(&info->wildPokemon[slot]);
@@ -400,15 +450,13 @@ static u16 GenerateFishingEncounter(const struct WildPokemonInfo * info, u8 rod)
     const u16 *pool = GetCurrentMapTypeGroupPool(WILD_AREA_FISHING, &poolSize);
 
     if (pool != NULL)
-    {
         species = pool[Random() % TypeEncounterRodPoolSize(poolSize, rod)];
-        level = ChooseTypeGroupLevel();
-    }
     else
-    {
         species = info->wildPokemon[slot].species;
+    if (UsesScaledLevel(WILD_AREA_FISHING))
+        level = ChooseTypeGroupLevel();
+    else
         level = ChooseWildMonLevel(&info->wildPokemon[slot]);
-    }
     GenerateWildMon(species, level, slot);
     return species;
 }

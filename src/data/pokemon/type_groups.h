@@ -235,7 +235,6 @@ const u16 gTypeGroup_SevenIslandTanobyRuinsWeepthChamber[] = {
     SPECIES_GROWLITHE,
     SPECIES_PONYTA,
     SPECIES_MAGMAR,
-    SPECIES_MOLTRES,
 };
 
 const u16 gTypeGroup_SevenIslandTanobyRuinsDilfordChamber[] = {
@@ -262,7 +261,6 @@ const u16 gTypeGroup_SevenIslandTanobyRuinsScufibChamber[] = {
     SPECIES_EXEGGCUTE,
     SPECIES_MR_MIME,
     SPECIES_JYNX,
-    SPECIES_MEWTWO,
 };
 
 const u16 gTypeGroup_SevenIslandTanobyRuinsRixyChamber[] = {
@@ -273,9 +271,6 @@ const u16 gTypeGroup_SevenIslandTanobyRuinsRixyChamber[] = {
     SPECIES_DODUO,
     SPECIES_SCYTHER,
     SPECIES_AERODACTYL,
-    SPECIES_ARTICUNO,
-    SPECIES_ZAPDOS,
-    SPECIES_MOLTRES,
     SPECIES_DRATINI,
 };
 
@@ -348,10 +343,6 @@ const u16 gTypeGroup_VictoryRoad2F[] = {
 
 const u16 gTypeGroup_VictoryRoad3F[] = {
     SPECIES_DRAGONITE,
-    SPECIES_ARTICUNO,
-    SPECIES_ZAPDOS,
-    SPECIES_MOLTRES,
-    SPECIES_MEWTWO,
 };
 
 const u16 gTypeGroup_PokemonMansion1F[] = {
@@ -380,15 +371,10 @@ const u16 gTypeGroup_PokemonMansion3F[] = {
     SPECIES_MAGNEMITE,
     SPECIES_VOLTORB,
     SPECIES_ELECTABUZZ,
-    SPECIES_ZAPDOS,
 };
 
 const u16 gTypeGroup_PokemonMansionB1F[] = {
     SPECIES_DRAGONITE,
-    SPECIES_ARTICUNO,
-    SPECIES_ZAPDOS,
-    SPECIES_MOLTRES,
-    SPECIES_MEWTWO,
 };
 
 const u16 gTypeGroup_SafariZoneCenter[] = {
@@ -500,10 +486,6 @@ const u16 gTypeGroup_SeafoamIslandsB3F[] = {
 
 const u16 gTypeGroup_SeafoamIslandsB4F[] = {
     SPECIES_DRAGONITE,
-    SPECIES_ARTICUNO,
-    SPECIES_ZAPDOS,
-    SPECIES_MOLTRES,
-    SPECIES_MEWTWO,
 };
 
 const u16 gTypeGroup_PokemonTower3F[] = {
@@ -561,10 +543,6 @@ const u16 gTypeGroup_MtEmberSummitPath2F[] = {
 
 const u16 gTypeGroup_MtEmberSummitPath3F[] = {
     SPECIES_DRAGONITE,
-    SPECIES_ARTICUNO,
-    SPECIES_ZAPDOS,
-    SPECIES_MOLTRES,
-    SPECIES_MEWTWO,
 };
 
 const u16 gTypeGroup_MtEmberRubyPath1F[] = {
@@ -595,10 +573,7 @@ const u16 gTypeGroup_MtEmberRubyPathB3F[] = {
 };
 
 const u16 gTypeGroup_MtEmberRubyPathB1FStairs[] = {
-    SPECIES_MOLTRES,
     SPECIES_AERODACTYL,
-    SPECIES_ARTICUNO,
-    SPECIES_ZAPDOS,
 };
 
 const u16 gTypeGroup_MtEmberRubyPathB2FStairs[] = {
@@ -1307,7 +1282,6 @@ const u16 gTypeGroup_Route18[] = {
     SPECIES_EXEGGCUTE,
     SPECIES_MR_MIME,
     SPECIES_JYNX,
-    SPECIES_MEWTWO,
 };
 
 const u16 gTypeGroup_Route21North[] = {
@@ -1367,10 +1341,6 @@ const u16 gTypeGroup_Route25[] = {
 
 const u16 gTypeGroup_SixIslandAlteringCave[] = {
     SPECIES_DRAGONITE,
-    SPECIES_ARTICUNO,
-    SPECIES_ZAPDOS,
-    SPECIES_MOLTRES,
-    SPECIES_MEWTWO,
 };
 
 // Example associations (add more as needed)

@@ -64,6 +64,9 @@ int main(void)
     assert(GameModeHasEarlyNationalDex(GAME_MODE_TRAINER));
     assert(GameModeHasEarlyNationalDex(GAME_MODE_EXPLORER));
     assert(!GameModeHasEarlyNationalDex(200));
+    assert(!GameModeScalesWildLevels(GAME_MODE_NORMAL));
+    assert(GameModeScalesWildLevels(GAME_MODE_TRAINER));
+    assert(GameModeScalesWildLevels(GAME_MODE_EXPLORER));
     return 0;
 }
 """
