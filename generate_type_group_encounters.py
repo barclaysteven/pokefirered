@@ -27,7 +27,7 @@ for entry in data["wild_encounter_groups"][0]["encounters"]:
     for key, (encounter_type, type_group) in encounter_type_map.items():
         if key in entry:
             size_str = type_group_size[type_group]
-            print(f'    {{"{map_name}", {encounter_type}, {type_group}, {size_str}}},')
+            print(f'    {{{map_name}, {encounter_type}, {type_group}, {size_str}}},')
 
 print("    // ... Add all other maps from wild_encounters.json here, associating with the most relevant type group and encounter type ...")
 print("};")

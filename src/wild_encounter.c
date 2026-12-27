@@ -1,6 +1,7 @@
 #include "global.h"
 #include "random.h"
 #include "wild_encounter.h"
+#include "type_encounter_rules.h"
 #include "event_data.h"
 #include "fieldmap.h"
 #include "random.h"
@@ -34,8 +35,6 @@ struct WildEncounterData
 static EWRAM_DATA struct WildEncounterData sWildEncounterData = {};
 static EWRAM_DATA bool8 sWildEncountersDisabled = FALSE;
 
-
-// Forward declarations for functions used before definition
 static bool8 UnlockedTanobyOrAreNotInTanoby(void);
 static u32 GenerateUnownPersonalityByLetter(u8 letter);
 static bool8 IsWildLevelAllowedByRepel(u8 level);
@@ -45,124 +44,6 @@ static void ApplyCleanseTagEncounterRateMod(u32 *rate);
 static bool8 IsLeadMonHoldingCleanseTag(void);
 static u16 WildEncounterRandom(void);
 static void AddToWildEncounterRateBuff(u8 encouterRate);
-// Removed static declarations for ChooseWildMonIndex_Land, ChooseWildMonIndex_WaterRock, ChooseWildMonIndex_Fishing to match external linkage
-
-// Structure to map numerical map IDs to string names
-struct MapNameMapping {
-    u8 mapGroup;
-    u8 mapNum;
-    const char *name;
-};
-
-// Map name lookup table
-static const struct MapNameMapping sMapNameTable[] = {
-    // Tanoby Ruins chambers
-    {MAP_GROUP(MAP_SEVEN_ISLAND_TANOBY_RUINS_MONEAN_CHAMBER), MAP_NUM(MAP_SEVEN_ISLAND_TANOBY_RUINS_MONEAN_CHAMBER), "MAP_SEVEN_ISLAND_TANOBY_RUINS_MONEAN_CHAMBER"},
-    {MAP_GROUP(MAP_SEVEN_ISLAND_TANOBY_RUINS_LIPTOO_CHAMBER), MAP_NUM(MAP_SEVEN_ISLAND_TANOBY_RUINS_LIPTOO_CHAMBER), "MAP_SEVEN_ISLAND_TANOBY_RUINS_LIPTOO_CHAMBER"},
-    {MAP_GROUP(MAP_SEVEN_ISLAND_TANOBY_RUINS_WEEPTH_CHAMBER), MAP_NUM(MAP_SEVEN_ISLAND_TANOBY_RUINS_WEEPTH_CHAMBER), "MAP_SEVEN_ISLAND_TANOBY_RUINS_WEEPTH_CHAMBER"},
-    {MAP_GROUP(MAP_SEVEN_ISLAND_TANOBY_RUINS_DILFORD_CHAMBER), MAP_NUM(MAP_SEVEN_ISLAND_TANOBY_RUINS_DILFORD_CHAMBER), "MAP_SEVEN_ISLAND_TANOBY_RUINS_DILFORD_CHAMBER"},
-    {MAP_GROUP(MAP_SEVEN_ISLAND_TANOBY_RUINS_SCUFIB_CHAMBER), MAP_NUM(MAP_SEVEN_ISLAND_TANOBY_RUINS_SCUFIB_CHAMBER), "MAP_SEVEN_ISLAND_TANOBY_RUINS_SCUFIB_CHAMBER"},
-    {MAP_GROUP(MAP_SEVEN_ISLAND_TANOBY_RUINS_RIXY_CHAMBER), MAP_NUM(MAP_SEVEN_ISLAND_TANOBY_RUINS_RIXY_CHAMBER), "MAP_SEVEN_ISLAND_TANOBY_RUINS_RIXY_CHAMBER"},
-    {MAP_GROUP(MAP_SEVEN_ISLAND_TANOBY_RUINS_VIAPOIS_CHAMBER), MAP_NUM(MAP_SEVEN_ISLAND_TANOBY_RUINS_VIAPOIS_CHAMBER), "MAP_SEVEN_ISLAND_TANOBY_RUINS_VIAPOIS_CHAMBER"},
-    
-    // Main areas from gTypeGroupEncounters
-    {MAP_GROUP(MAP_VIRIDIAN_FOREST), MAP_NUM(MAP_VIRIDIAN_FOREST), "MAP_VIRIDIAN_FOREST"},
-    {MAP_GROUP(MAP_MT_MOON_1F), MAP_NUM(MAP_MT_MOON_1F), "MAP_MT_MOON_1F"},
-    {MAP_GROUP(MAP_MT_MOON_B1F), MAP_NUM(MAP_MT_MOON_B1F), "MAP_MT_MOON_B1F"},
-    {MAP_GROUP(MAP_MT_MOON_B2F), MAP_NUM(MAP_MT_MOON_B2F), "MAP_MT_MOON_B2F"},
-    {MAP_GROUP(MAP_SSANNE_EXTERIOR), MAP_NUM(MAP_SSANNE_EXTERIOR), "MAP_SSANNE_EXTERIOR"},
-    {MAP_GROUP(MAP_DIGLETTS_CAVE_B1F), MAP_NUM(MAP_DIGLETTS_CAVE_B1F), "MAP_DIGLETTS_CAVE_B1F"},
-    {MAP_GROUP(MAP_VICTORY_ROAD_1F), MAP_NUM(MAP_VICTORY_ROAD_1F), "MAP_VICTORY_ROAD_1F"},
-    {MAP_GROUP(MAP_VICTORY_ROAD_2F), MAP_NUM(MAP_VICTORY_ROAD_2F), "MAP_VICTORY_ROAD_2F"},
-    {MAP_GROUP(MAP_VICTORY_ROAD_3F), MAP_NUM(MAP_VICTORY_ROAD_3F), "MAP_VICTORY_ROAD_3F"},
-    {MAP_GROUP(MAP_POKEMON_MANSION_1F), MAP_NUM(MAP_POKEMON_MANSION_1F), "MAP_POKEMON_MANSION_1F"},
-    {MAP_GROUP(MAP_POKEMON_MANSION_2F), MAP_NUM(MAP_POKEMON_MANSION_2F), "MAP_POKEMON_MANSION_2F"},
-    {MAP_GROUP(MAP_POKEMON_MANSION_3F), MAP_NUM(MAP_POKEMON_MANSION_3F), "MAP_POKEMON_MANSION_3F"},
-    {MAP_GROUP(MAP_POKEMON_MANSION_B1F), MAP_NUM(MAP_POKEMON_MANSION_B1F), "MAP_POKEMON_MANSION_B1F"},
-    {MAP_GROUP(MAP_SAFARI_ZONE_CENTER), MAP_NUM(MAP_SAFARI_ZONE_CENTER), "MAP_SAFARI_ZONE_CENTER"},
-    {MAP_GROUP(MAP_SAFARI_ZONE_EAST), MAP_NUM(MAP_SAFARI_ZONE_EAST), "MAP_SAFARI_ZONE_EAST"},
-    {MAP_GROUP(MAP_SAFARI_ZONE_NORTH), MAP_NUM(MAP_SAFARI_ZONE_NORTH), "MAP_SAFARI_ZONE_NORTH"},
-    {MAP_GROUP(MAP_SAFARI_ZONE_WEST), MAP_NUM(MAP_SAFARI_ZONE_WEST), "MAP_SAFARI_ZONE_WEST"},
-    {MAP_GROUP(MAP_CERULEAN_CAVE_1F), MAP_NUM(MAP_CERULEAN_CAVE_1F), "MAP_CERULEAN_CAVE_1F"},
-    {MAP_GROUP(MAP_CERULEAN_CAVE_2F), MAP_NUM(MAP_CERULEAN_CAVE_2F), "MAP_CERULEAN_CAVE_2F"},
-    {MAP_GROUP(MAP_CERULEAN_CAVE_B1F), MAP_NUM(MAP_CERULEAN_CAVE_B1F), "MAP_CERULEAN_CAVE_B1F"},
-    {MAP_GROUP(MAP_ROCK_TUNNEL_1F), MAP_NUM(MAP_ROCK_TUNNEL_1F), "MAP_ROCK_TUNNEL_1F"},
-    {MAP_GROUP(MAP_ROCK_TUNNEL_B1F), MAP_NUM(MAP_ROCK_TUNNEL_B1F), "MAP_ROCK_TUNNEL_B1F"},
-    {MAP_GROUP(MAP_SEAFOAM_ISLANDS_1F), MAP_NUM(MAP_SEAFOAM_ISLANDS_1F), "MAP_SEAFOAM_ISLANDS_1F"},
-    {MAP_GROUP(MAP_SEAFOAM_ISLANDS_B1F), MAP_NUM(MAP_SEAFOAM_ISLANDS_B1F), "MAP_SEAFOAM_ISLANDS_B1F"},
-    {MAP_GROUP(MAP_SEAFOAM_ISLANDS_B2F), MAP_NUM(MAP_SEAFOAM_ISLANDS_B2F), "MAP_SEAFOAM_ISLANDS_B2F"},
-    {MAP_GROUP(MAP_SEAFOAM_ISLANDS_B3F), MAP_NUM(MAP_SEAFOAM_ISLANDS_B3F), "MAP_SEAFOAM_ISLANDS_B3F"},
-    {MAP_GROUP(MAP_SEAFOAM_ISLANDS_B4F), MAP_NUM(MAP_SEAFOAM_ISLANDS_B4F), "MAP_SEAFOAM_ISLANDS_B4F"},
-    {MAP_GROUP(MAP_POKEMON_TOWER_1F), MAP_NUM(MAP_POKEMON_TOWER_1F), "MAP_POKEMON_TOWER_1F"},
-    {MAP_GROUP(MAP_POKEMON_TOWER_2F), MAP_NUM(MAP_POKEMON_TOWER_2F), "MAP_POKEMON_TOWER_2F"},
-    {MAP_GROUP(MAP_POKEMON_TOWER_3F), MAP_NUM(MAP_POKEMON_TOWER_3F), "MAP_POKEMON_TOWER_3F"},
-    {MAP_GROUP(MAP_POKEMON_TOWER_4F), MAP_NUM(MAP_POKEMON_TOWER_4F), "MAP_POKEMON_TOWER_4F"},
-    {MAP_GROUP(MAP_POKEMON_TOWER_5F), MAP_NUM(MAP_POKEMON_TOWER_5F), "MAP_POKEMON_TOWER_5F"},
-    {MAP_GROUP(MAP_POKEMON_TOWER_6F), MAP_NUM(MAP_POKEMON_TOWER_6F), "MAP_POKEMON_TOWER_6F"},
-    {MAP_GROUP(MAP_POKEMON_TOWER_7F), MAP_NUM(MAP_POKEMON_TOWER_7F), "MAP_POKEMON_TOWER_7F"},
-    {MAP_GROUP(MAP_POWER_PLANT), MAP_NUM(MAP_POWER_PLANT), "MAP_POWER_PLANT"},
-    
-    // Towns and routes
-    {MAP_GROUP(MAP_PALLET_TOWN), MAP_NUM(MAP_PALLET_TOWN), "MAP_PALLET_TOWN"},
-    {MAP_GROUP(MAP_VIRIDIAN_CITY), MAP_NUM(MAP_VIRIDIAN_CITY), "MAP_VIRIDIAN_CITY"},
-    {MAP_GROUP(MAP_PEWTER_CITY), MAP_NUM(MAP_PEWTER_CITY), "MAP_PEWTER_CITY"},
-    {MAP_GROUP(MAP_CERULEAN_CITY), MAP_NUM(MAP_CERULEAN_CITY), "MAP_CERULEAN_CITY"},
-    {MAP_GROUP(MAP_LAVENDER_TOWN), MAP_NUM(MAP_LAVENDER_TOWN), "MAP_LAVENDER_TOWN"},
-    {MAP_GROUP(MAP_VERMILION_CITY), MAP_NUM(MAP_VERMILION_CITY), "MAP_VERMILION_CITY"},
-    {MAP_GROUP(MAP_CELADON_CITY), MAP_NUM(MAP_CELADON_CITY), "MAP_CELADON_CITY"},
-    {MAP_GROUP(MAP_FUCHSIA_CITY), MAP_NUM(MAP_FUCHSIA_CITY), "MAP_FUCHSIA_CITY"},
-    {MAP_GROUP(MAP_CINNABAR_ISLAND), MAP_NUM(MAP_CINNABAR_ISLAND), "MAP_CINNABAR_ISLAND"},
-    {MAP_GROUP(MAP_SAFFRON_CITY), MAP_NUM(MAP_SAFFRON_CITY), "MAP_SAFFRON_CITY"},
-    
-    // Routes
-    {MAP_GROUP(MAP_ROUTE1), MAP_NUM(MAP_ROUTE1), "MAP_ROUTE1"},
-    {MAP_GROUP(MAP_ROUTE2), MAP_NUM(MAP_ROUTE2), "MAP_ROUTE2"},
-    {MAP_GROUP(MAP_ROUTE3), MAP_NUM(MAP_ROUTE3), "MAP_ROUTE3"},
-    {MAP_GROUP(MAP_ROUTE4), MAP_NUM(MAP_ROUTE4), "MAP_ROUTE4"},
-    {MAP_GROUP(MAP_ROUTE5), MAP_NUM(MAP_ROUTE5), "MAP_ROUTE5"},
-    {MAP_GROUP(MAP_ROUTE6), MAP_NUM(MAP_ROUTE6), "MAP_ROUTE6"},
-    {MAP_GROUP(MAP_ROUTE7), MAP_NUM(MAP_ROUTE7), "MAP_ROUTE7"},
-    {MAP_GROUP(MAP_ROUTE8), MAP_NUM(MAP_ROUTE8), "MAP_ROUTE8"},
-    {MAP_GROUP(MAP_ROUTE9), MAP_NUM(MAP_ROUTE9), "MAP_ROUTE9"},
-    {MAP_GROUP(MAP_ROUTE10), MAP_NUM(MAP_ROUTE10), "MAP_ROUTE10"},
-    {MAP_GROUP(MAP_ROUTE11), MAP_NUM(MAP_ROUTE11), "MAP_ROUTE11"},
-    {MAP_GROUP(MAP_ROUTE12), MAP_NUM(MAP_ROUTE12), "MAP_ROUTE12"},
-    {MAP_GROUP(MAP_ROUTE13), MAP_NUM(MAP_ROUTE13), "MAP_ROUTE13"},
-    {MAP_GROUP(MAP_ROUTE14), MAP_NUM(MAP_ROUTE14), "MAP_ROUTE14"},
-    {MAP_GROUP(MAP_ROUTE15), MAP_NUM(MAP_ROUTE15), "MAP_ROUTE15"},
-    {MAP_GROUP(MAP_ROUTE16), MAP_NUM(MAP_ROUTE16), "MAP_ROUTE16"},
-    {MAP_GROUP(MAP_ROUTE17), MAP_NUM(MAP_ROUTE17), "MAP_ROUTE17"},
-    {MAP_GROUP(MAP_ROUTE18), MAP_NUM(MAP_ROUTE18), "MAP_ROUTE18"},
-    {MAP_GROUP(MAP_ROUTE19), MAP_NUM(MAP_ROUTE19), "MAP_ROUTE19"},
-    {MAP_GROUP(MAP_ROUTE20), MAP_NUM(MAP_ROUTE20), "MAP_ROUTE20"},
-    {MAP_GROUP(MAP_ROUTE21_NORTH), MAP_NUM(MAP_ROUTE21_NORTH), "MAP_ROUTE21_NORTH"},
-    {MAP_GROUP(MAP_ROUTE21_SOUTH), MAP_NUM(MAP_ROUTE21_SOUTH), "MAP_ROUTE21_SOUTH"},
-    {MAP_GROUP(MAP_ROUTE22), MAP_NUM(MAP_ROUTE22), "MAP_ROUTE22"},
-    {MAP_GROUP(MAP_ROUTE23), MAP_NUM(MAP_ROUTE23), "MAP_ROUTE23"},
-    {MAP_GROUP(MAP_ROUTE24), MAP_NUM(MAP_ROUTE24), "MAP_ROUTE24"},
-    {MAP_GROUP(MAP_ROUTE25), MAP_NUM(MAP_ROUTE25), "MAP_ROUTE25"},
-    
-    // Add terminator
-    {0xFF, 0xFF, NULL}
-};
-
-const char *GetCurrentMapName(void)
-{
-    u8 currentMapGroup = gSaveBlock1Ptr->location.mapGroup;
-    u8 currentMapNum = gSaveBlock1Ptr->location.mapNum;
-    u32 i;
-    
-    for (i = 0; sMapNameTable[i].name != NULL; i++)
-    {
-        if (sMapNameTable[i].mapGroup == currentMapGroup && sMapNameTable[i].mapNum == currentMapNum)
-        {
-            return sMapNameTable[i].name;
-        }
-    }
-    
-    // Return NULL if map not found
-    return NULL;
-}
 
 #include "data/pokemon/type_groups.h"
 #include "data/wild_encounters.h"
@@ -387,10 +268,105 @@ enum
 #define WILD_CHECK_REPEL    0x1
 #define WILD_CHECK_KEEN_EYE 0x2
 
+// The type-based species pool for an area of a map, or NULL to use the
+// original wild_encounters.json slots.
+static const u16 *GetTypeGroupPool(u8 mapGroup, u8 mapNum, u8 area, u32 *size)
+{
+    u16 map = (mapGroup << 8) | mapNum;
+    EncounterType type;
+    u32 i;
+
+    switch (area)
+    {
+    case WILD_AREA_LAND:
+        type = ENCOUNTER_LAND;
+        break;
+    case WILD_AREA_WATER:
+        type = ENCOUNTER_WATER;
+        break;
+    case WILD_AREA_FISHING:
+        type = ENCOUNTER_FISHING;
+        break;
+    default: // Rock Smash is the same everywhere
+        *size = ARRAY_COUNT(gTypeGroup_Rock);
+        return gTypeGroup_Rock;
+    }
+
+    for (i = 0; i < ARRAY_COUNT(gTypeGroupEncounters); i++)
+    {
+        if (gTypeGroupEncounters[i].map == map && gTypeGroupEncounters[i].encounterType == type)
+        {
+            *size = gTypeGroupEncounters[i].typeGroupSize;
+            return gTypeGroupEncounters[i].typeGroup;
+        }
+    }
+    return NULL;
+}
+
+static const u16 *GetCurrentMapTypeGroupPool(u8 area, u32 *size)
+{
+    return GetTypeGroupPool(gSaveBlock1Ptr->location.mapGroup, gSaveBlock1Ptr->location.mapNum, area, size);
+}
+
+static u16 ChooseSpecies(const struct WildPokemonInfo * info, u8 area, u8 slot)
+{
+    u32 size;
+    const u16 *pool = GetCurrentMapTypeGroupPool(area, &size);
+
+    if (pool != NULL)
+        return pool[Random() % size];
+    return info->wildPokemon[slot].species;
+}
+
+static u8 ChooseTypeGroupLevel(void)
+{
+    return TypeEncounterLevel(GetMonData(&gPlayerParty[0], MON_DATA_LEVEL), Random());
+}
+
+// Whether the Pokedex area screen should mark this header's map for species.
+bool32 CanSpeciesAppearInWildHeader(const struct WildPokemonHeader * header, u16 species)
+{
+    const struct WildPokemonInfo * infos[] = {
+        [WILD_AREA_LAND] = header->landMonsInfo,
+        [WILD_AREA_WATER] = header->waterMonsInfo,
+        [WILD_AREA_ROCKS] = header->rockSmashMonsInfo,
+        [WILD_AREA_FISHING] = header->fishingMonsInfo,
+    };
+    static const u8 sSlotCounts[] = {
+        [WILD_AREA_LAND] = LAND_WILD_COUNT,
+        [WILD_AREA_WATER] = WATER_WILD_COUNT,
+        [WILD_AREA_ROCKS] = ROCK_WILD_COUNT,
+        [WILD_AREA_FISHING] = FISH_WILD_COUNT,
+    };
+    u32 area, i, size;
+    const u16 *pool;
+
+    for (area = 0; area < ARRAY_COUNT(sSlotCounts); area++)
+    {
+        if (infos[area] == NULL)
+            continue;
+        pool = GetTypeGroupPool(header->mapGroup, header->mapNum, area, &size);
+        if (pool != NULL)
+        {
+            for (i = 0; i < size; i++)
+                if (pool[i] == species)
+                    return TRUE;
+        }
+        else
+        {
+            for (i = 0; i < sSlotCounts[area]; i++)
+                if (infos[area]->wildPokemon[i].species == species)
+                    return TRUE;
+        }
+    }
+    return FALSE;
+}
+
 static bool8 TryGenerateWildMon(const struct WildPokemonInfo * info, u8 area, u8 flags)
 {
     u8 slot = 0;
     u8 level;
+    u32 poolSize;
     switch (area)
     {
     case WILD_AREA_LAND:
@@ -403,21 +379,38 @@ static bool8 TryGenerateWildMon(const struct WildPokemonInfo * info, u8 area, u8
         slot = ChooseWildMonIndex_WaterRock();
         break;
     }
-    level = ChooseWildMonLevel(&info->wildPokemon[slot]);
+    if (GetCurrentMapTypeGroupPool(area, &poolSize) != NULL)
+        level = ChooseTypeGroupLevel();
+    else
+        level = ChooseWildMonLevel(&info->wildPokemon[slot]);
     if (flags == WILD_CHECK_REPEL && !IsWildLevelAllowedByRepel(level))
     {
         return FALSE;
     }
-    GenerateWildMon(info->wildPokemon[slot].species, level, slot);
+    GenerateWildMon(ChooseSpecies(info, area, slot), level, slot);
     return TRUE;
 }
 
 static u16 GenerateFishingEncounter(const struct WildPokemonInfo * info, u8 rod)
 {
     u8 slot = ChooseWildMonIndex_Fishing(rod);
-    u8 level = ChooseWildMonLevel(&info->wildPokemon[slot]);
-    GenerateWildMon(info->wildPokemon[slot].species, level, slot);
-    return info->wildPokemon[slot].species;
+    u8 level;
+    u16 species;
+    u32 poolSize;
+    const u16 *pool = GetCurrentMapTypeGroupPool(WILD_AREA_FISHING, &poolSize);
+
+    if (pool != NULL)
+    {
+        species = pool[Random() % TypeEncounterRodPoolSize(poolSize, rod)];
+        level = ChooseTypeGroupLevel();
+    }
+    else
+    {
+        species = info->wildPokemon[slot].species;
+        level = ChooseWildMonLevel(&info->wildPokemon[slot]);
+    }
+    GenerateWildMon(species, level, slot);
+    return species;
 }
 
 static bool8 DoWildEncounterRateDiceRoll(u16 encounterRate)
@@ -473,215 +466,155 @@ static bool8 DoGlobalWildEncounterDiceRoll(void)
     return TRUE;
 }
 
-// Helper to find the type group encounter for a given map and encounter type
-static const TypeGroupEncounter *FindTypeGroupEncounter(const char *map, EncounterType encounterType) {
-    unsigned int i;
-    for (i = 0; i < sizeof(gTypeGroupEncounters)/sizeof(gTypeGroupEncounters[0]); ++i) {
-        if (strcmp(gTypeGroupEncounters[i].map, map) == 0 && gTypeGroupEncounters[i].encounterType == encounterType) {
-            return &gTypeGroupEncounters[i];
-        }
-    }
-    return NULL;
-}
-
 bool8 StandardWildEncounter(u32 currMetatileAttrs, u16 previousMetatileBehavior)
 {
-    struct Roamer *roamer;
-    const char *mapName;
-    EncounterType encounterType;
-    const TypeGroupEncounter *tg;
-    u32 encounterRate;
-    u8 slot;
-    u16 species;
-    u8 leadLevel;
-    int minLevel;
-    int maxLevel;
-    u8 level;
+    u16 headerId;
+    struct Roamer * roamer;
 
     if (sWildEncountersDisabled == TRUE)
         return FALSE;
 
-    // Get current map name (assume a function GetCurrentMapName() exists or use a macro/constant)
-    mapName = GetCurrentMapName();
-    encounterType = ENCOUNTER_LAND;
-    if (ExtractMetatileAttribute(currMetatileAttrs, METATILE_ATTRIBUTE_ENCOUNTER_TYPE) == TILE_ENCOUNTER_LAND)
-        encounterType = ENCOUNTER_LAND;
-    else if (ExtractMetatileAttribute(currMetatileAttrs, METATILE_ATTRIBUTE_ENCOUNTER_TYPE) == TILE_ENCOUNTER_WATER
-             || (TestPlayerAvatarFlags(PLAYER_AVATAR_FLAG_SURFING) && MetatileBehavior_IsBridge(ExtractMetatileAttribute(currMetatileAttrs, METATILE_ATTRIBUTE_BEHAVIOR)) == TRUE))
-        encounterType = ENCOUNTER_WATER;
-    else
-        return FALSE;
-
-    tg = FindTypeGroupEncounter(mapName, encounterType);
-    if (!tg)
-        return FALSE;
-
-    // Encounter rate logic (use a default or configurable value, or add to TypeGroupEncounter if needed)
-    encounterRate = 30; // Example default, adjust as needed
-    if (previousMetatileBehavior != ExtractMetatileAttribute(currMetatileAttrs, METATILE_ATTRIBUTE_BEHAVIOR) && !DoGlobalWildEncounterDiceRoll())
-        return FALSE;
-    if (DoWildEncounterRateTest(encounterRate, FALSE) != TRUE)
+    headerId = GetCurrentMapWildMonHeaderId();
+    if (headerId != HEADER_NONE)
     {
-        AddToWildEncounterRateBuff(encounterRate);
-        return FALSE;
-    }
-
-    if (TryStartRoamerEncounter() == TRUE)
-    {
-        roamer = &gSaveBlock1Ptr->roamer;
-        if (!IsWildLevelAllowedByRepel(roamer->level))
+        if (ExtractMetatileAttribute(currMetatileAttrs, METATILE_ATTRIBUTE_ENCOUNTER_TYPE) == TILE_ENCOUNTER_LAND)
         {
-            return FALSE;
+            if (gWildMonHeaders[headerId].landMonsInfo == NULL)
+                return FALSE;
+            else if (previousMetatileBehavior != ExtractMetatileAttribute(currMetatileAttrs, METATILE_ATTRIBUTE_BEHAVIOR) && !DoGlobalWildEncounterDiceRoll())
+                return FALSE;
+            if (DoWildEncounterRateTest(gWildMonHeaders[headerId].landMonsInfo->encounterRate, FALSE) != TRUE)
+            {
+                AddToWildEncounterRateBuff(gWildMonHeaders[headerId].landMonsInfo->encounterRate);
+                return FALSE;
+            }
+
+            else if (TryStartRoamerEncounter() == TRUE)
+            {
+                roamer = &gSaveBlock1Ptr->roamer;
+                if (!IsWildLevelAllowedByRepel(roamer->level))
+                {
+                    return FALSE;
+                }
+
+                StartRoamerBattle();
+                return TRUE;
+            }
+            else
+            {
+
+                // try a regular wild land encounter
+                if (TryGenerateWildMon(gWildMonHeaders[headerId].landMonsInfo, WILD_AREA_LAND, WILD_CHECK_REPEL) == TRUE)
+                {
+                    StartWildBattle();
+                    return TRUE;
+                }
+                else
+                {
+                    AddToWildEncounterRateBuff(gWildMonHeaders[headerId].landMonsInfo->encounterRate);
+                }
+            }
         }
-        StartRoamerBattle();
-        return TRUE;
+        else if (ExtractMetatileAttribute(currMetatileAttrs, METATILE_ATTRIBUTE_ENCOUNTER_TYPE) == TILE_ENCOUNTER_WATER
+                 || (TestPlayerAvatarFlags(PLAYER_AVATAR_FLAG_SURFING) && MetatileBehavior_IsBridge(ExtractMetatileAttribute(currMetatileAttrs, METATILE_ATTRIBUTE_BEHAVIOR)) == TRUE))
+        {
+            if (gWildMonHeaders[headerId].waterMonsInfo == NULL)
+                return FALSE;
+            else if (previousMetatileBehavior != ExtractMetatileAttribute(currMetatileAttrs, METATILE_ATTRIBUTE_BEHAVIOR) && !DoGlobalWildEncounterDiceRoll())
+                return FALSE;
+            else if (DoWildEncounterRateTest(gWildMonHeaders[headerId].waterMonsInfo->encounterRate, FALSE) != TRUE)
+            {
+                AddToWildEncounterRateBuff(gWildMonHeaders[headerId].waterMonsInfo->encounterRate);
+                return FALSE;
+            }
+
+            if (TryStartRoamerEncounter() == TRUE)
+            {
+                roamer = &gSaveBlock1Ptr->roamer;
+                if (!IsWildLevelAllowedByRepel(roamer->level))
+                {
+                    return FALSE;
+                }
+
+                StartRoamerBattle();
+                return TRUE;
+            }
+            else // try a regular surfing encounter
+            {
+                if (TryGenerateWildMon(gWildMonHeaders[headerId].waterMonsInfo, WILD_AREA_WATER, WILD_CHECK_REPEL) == TRUE)
+                {
+                    StartWildBattle();
+                    return TRUE;
+                }
+                else
+                {
+                    AddToWildEncounterRateBuff(gWildMonHeaders[headerId].waterMonsInfo->encounterRate);
+                }
+            }
+        }
     }
 
-    // Choose a random Pokémon from the type group
-    slot = Random() % tg->typeGroupSize;
-    species = tg->typeGroup[slot];
-    // Set level to lead Pokémon's level +/- 2, clamped to 2-100
-    leadLevel = GetMonData(&gPlayerParty[0], MON_DATA_LEVEL);
-    minLevel = (leadLevel - 2 < 2) ? 2 : leadLevel - 2;
-    maxLevel = (leadLevel + 2 > 100) ? 100 : leadLevel + 2;
-    level = minLevel + (Random() % (maxLevel - minLevel + 1));
-    if (IsWildLevelAllowedByRepel(level)) {
-        GenerateWildMon(species, level, slot);
-        StartWildBattle();
-        return TRUE;
-    } else {
-        AddToWildEncounterRateBuff(encounterRate);
-        return FALSE;
-    }
+    return FALSE;
 }
 
 void RockSmashWildEncounter(void)
 {
-    const char *mapName = GetCurrentMapName();
-    const TypeGroupEncounter *tg;
-    u32 encounterRate = 30; // Default encounter rate for rock smash
-    u8 slot;
-    u16 species;
-    u8 leadLevel;
-    int minLevel;
-    int maxLevel;
-    u8 level;
-    
-    if (mapName == NULL)
-    {
+    u16 headerIdx = GetCurrentMapWildMonHeaderId();
+    if (headerIdx == HEADER_NONE)
         gSpecialVar_Result = FALSE;
-        return;
-    }
-    
-    tg = FindTypeGroupEncounter(mapName, ENCOUNTER_LAND);
-    if (tg == NULL)
-    {
+    else if (gWildMonHeaders[headerIdx].rockSmashMonsInfo == NULL)
         gSpecialVar_Result = FALSE;
-        return;
-    }
-    
-    if (DoWildEncounterRateTest(encounterRate, TRUE) != TRUE)
-    {
+    else if (DoWildEncounterRateTest(gWildMonHeaders[headerIdx].rockSmashMonsInfo->encounterRate, TRUE) != TRUE)
         gSpecialVar_Result = FALSE;
-        return;
-    }
-    
-    // Choose a random Pokémon from the type group
-    slot = Random() % tg->typeGroupSize;
-    species = tg->typeGroup[slot];
-    
-    // Set level to lead Pokémon's level +/- 2, clamped to 2-100
-    leadLevel = GetMonData(&gPlayerParty[0], MON_DATA_LEVEL);
-    minLevel = (leadLevel - 2 < 2) ? 2 : leadLevel - 2;
-    maxLevel = (leadLevel + 2 > 100) ? 100 : leadLevel + 2;
-    level = minLevel + (Random() % (maxLevel - minLevel + 1));
-    
-    if (IsWildLevelAllowedByRepel(level))
+    else if (TryGenerateWildMon(gWildMonHeaders[headerIdx].rockSmashMonsInfo, WILD_AREA_ROCKS, WILD_CHECK_REPEL) == TRUE)
     {
-        GenerateWildMon(species, level, slot);
         StartWildBattle();
         gSpecialVar_Result = TRUE;
     }
     else
-    {
         gSpecialVar_Result = FALSE;
-    }
 }
 
 bool8 SweetScentWildEncounter(void)
 {
     s16 x, y;
-    const char *mapName;
-    const TypeGroupEncounter *tg;
-    EncounterType encounterType;
-    u8 slot;
-    u16 species;
-    u8 leadLevel;
-    int minLevel;
-    int maxLevel;
-    u8 level;
+    u16 headerId;
 
     PlayerGetDestCoords(&x, &y);
-    mapName = GetCurrentMapName();
-    
-    if (mapName == NULL)
-        return FALSE;
-    
-    if (MapGridGetMetatileAttributeAt(x, y, METATILE_ATTRIBUTE_ENCOUNTER_TYPE) == TILE_ENCOUNTER_LAND)
+    headerId = GetCurrentMapWildMonHeaderId();
+    if (headerId != HEADER_NONE)
     {
-        encounterType = ENCOUNTER_LAND;
-        
-        if (TryStartRoamerEncounter() == TRUE)
+        if (MapGridGetMetatileAttributeAt(x, y, METATILE_ATTRIBUTE_ENCOUNTER_TYPE) == TILE_ENCOUNTER_LAND)
         {
-            StartRoamerBattle();
+            if (TryStartRoamerEncounter() == TRUE)
+            {
+                StartRoamerBattle();
+                return TRUE;
+            }
+
+            if (gWildMonHeaders[headerId].landMonsInfo == NULL)
+                return FALSE;
+
+            TryGenerateWildMon(gWildMonHeaders[headerId].landMonsInfo, WILD_AREA_LAND, 0);
+
+            StartWildBattle();
             return TRUE;
         }
-
-        tg = FindTypeGroupEncounter(mapName, encounterType);
-        if (tg == NULL)
-            return FALSE;
-
-        // Choose a random Pokémon from the type group
-        slot = Random() % tg->typeGroupSize;
-        species = tg->typeGroup[slot];
-        
-        // Set level to lead Pokémon's level +/- 2, clamped to 2-100
-        leadLevel = GetMonData(&gPlayerParty[0], MON_DATA_LEVEL);
-        minLevel = (leadLevel - 2 < 2) ? 2 : leadLevel - 2;
-        maxLevel = (leadLevel + 2 > 100) ? 100 : leadLevel + 2;
-        level = minLevel + (Random() % (maxLevel - minLevel + 1));
-        
-        GenerateWildMon(species, level, slot);
-        StartWildBattle();
-        return TRUE;
-    }
-    else if (MapGridGetMetatileAttributeAt(x, y, METATILE_ATTRIBUTE_ENCOUNTER_TYPE) == TILE_ENCOUNTER_WATER)
-    {
-        encounterType = ENCOUNTER_WATER;
-        
-        if (TryStartRoamerEncounter() == TRUE)
+        else if (MapGridGetMetatileAttributeAt(x, y, METATILE_ATTRIBUTE_ENCOUNTER_TYPE) == TILE_ENCOUNTER_WATER)
         {
-            StartRoamerBattle();
+            if (TryStartRoamerEncounter() == TRUE)
+            {
+                StartRoamerBattle();
+                return TRUE;
+            }
+
+            if (gWildMonHeaders[headerId].waterMonsInfo == NULL)
+                return FALSE;
+
+            TryGenerateWildMon(gWildMonHeaders[headerId].waterMonsInfo, WILD_AREA_WATER, 0);
+            StartWildBattle();
             return TRUE;
         }
-
-        tg = FindTypeGroupEncounter(mapName, encounterType);
-        if (tg == NULL)
-            return FALSE;
-
-        // Choose a random Pokémon from the type group
-        slot = Random() % tg->typeGroupSize;
-        species = tg->typeGroup[slot];
-        
-        // Set level to lead Pokémon's level +/- 2, clamped to 2-100
-        leadLevel = GetMonData(&gPlayerParty[0], MON_DATA_LEVEL);
-        minLevel = (leadLevel - 2 < 2) ? 2 : leadLevel - 2;
-        maxLevel = (leadLevel + 2 > 100) ? 100 : leadLevel + 2;
-        level = minLevel + (Random() % (maxLevel - minLevel + 1));
-        
-        GenerateWildMon(species, level, slot);
-        StartWildBattle();
-        return TRUE;
     }
 
     return FALSE;
@@ -689,110 +622,68 @@ bool8 SweetScentWildEncounter(void)
 
 bool8 DoesCurrentMapHaveFishingMons(void)
 {
-    const char *mapName = GetCurrentMapName();
-    const TypeGroupEncounter *tg;
-    
-    if (mapName == NULL)
+    u16 headerIdx = GetCurrentMapWildMonHeaderId();
+    if (headerIdx == HEADER_NONE)
         return FALSE;
-    
-    tg = FindTypeGroupEncounter(mapName, ENCOUNTER_FISHING);
-    return (tg != NULL);
+    if (gWildMonHeaders[headerIdx].fishingMonsInfo == NULL)
+        return FALSE;
+    return TRUE;
 }
 
 void FishingWildEncounter(u8 rod)
 {
-    const char *mapName = GetCurrentMapName();
-    const TypeGroupEncounter *tg;
-    u8 slot;
-    u16 species;
-    u8 leadLevel;
-    int minLevel;
-    int maxLevel;
-    u8 level;
-    
-    if (mapName == NULL)
-        return;
-    
-    tg = FindTypeGroupEncounter(mapName, ENCOUNTER_FISHING);
-    if (tg == NULL)
-        return;
-    
-    // Choose a random Pokémon from the type group
-    slot = Random() % tg->typeGroupSize;
-    species = tg->typeGroup[slot];
-    
-    // Set level to lead Pokémon's level +/- 2, clamped to 2-100
-    leadLevel = GetMonData(&gPlayerParty[0], MON_DATA_LEVEL);
-    minLevel = (leadLevel - 2 < 2) ? 2 : leadLevel - 2;
-    maxLevel = (leadLevel + 2 > 100) ? 100 : leadLevel + 2;
-    level = minLevel + (Random() % (maxLevel - minLevel + 1));
-    
-    GenerateWildMon(species, level, slot);
+    GenerateFishingEncounter(gWildMonHeaders[GetCurrentMapWildMonHeaderId()].fishingMonsInfo, rod);
     IncrementGameStat(GAME_STAT_FISHING_CAPTURES);
     StartWildBattle();
 }
 
 u16 GetLocalWildMon(bool8 *isWaterMon)
 {
-    const char *mapName = GetCurrentMapName();
-    const TypeGroupEncounter *landTg, *waterTg;
-    u8 slot;
+    u16 headerId;
+    const struct WildPokemonInfo * landMonsInfo;
+    const struct WildPokemonInfo * waterMonsInfo;
 
     *isWaterMon = FALSE;
-    
-    if (mapName == NULL)
+    headerId = GetCurrentMapWildMonHeaderId();
+    if (headerId == HEADER_NONE)
         return SPECIES_NONE;
-    
-    landTg = FindTypeGroupEncounter(mapName, ENCOUNTER_LAND);
-    waterTg = FindTypeGroupEncounter(mapName, ENCOUNTER_WATER);
-    
+    landMonsInfo = gWildMonHeaders[headerId].landMonsInfo;
+    waterMonsInfo = gWildMonHeaders[headerId].waterMonsInfo;
     // Neither
-    if (landTg == NULL && waterTg == NULL)
+    if (landMonsInfo == NULL && waterMonsInfo == NULL)
         return SPECIES_NONE;
-    // Land Pokemon only
-    else if (landTg != NULL && waterTg == NULL)
-    {
-        slot = Random() % landTg->typeGroupSize;
-        return landTg->typeGroup[slot];
-    }
-    // Water Pokemon only
-    else if (landTg == NULL && waterTg != NULL)
+        // Land Pokemon
+    else if (landMonsInfo != NULL && waterMonsInfo == NULL)
+        return ChooseSpecies(landMonsInfo, WILD_AREA_LAND, ChooseWildMonIndex_Land());
+        // Water Pokemon
+    else if (landMonsInfo == NULL && waterMonsInfo != NULL)
     {
         *isWaterMon = TRUE;
-        slot = Random() % waterTg->typeGroupSize;
-        return waterTg->typeGroup[slot];
+        return ChooseSpecies(waterMonsInfo, WILD_AREA_WATER, ChooseWildMonIndex_WaterRock());
     }
     // Either land or water Pokemon
     if ((Random() % 100) < 80)
     {
-        slot = Random() % landTg->typeGroupSize;
-        return landTg->typeGroup[slot];
+        return ChooseSpecies(landMonsInfo, WILD_AREA_LAND, ChooseWildMonIndex_Land());
     }
     else
     {
         *isWaterMon = TRUE;
-        slot = Random() % waterTg->typeGroupSize;
-        return waterTg->typeGroup[slot];
+        return ChooseSpecies(waterMonsInfo, WILD_AREA_WATER, ChooseWildMonIndex_WaterRock());
     }
 }
 
 u16 GetLocalWaterMon(void)
 {
-    const char *mapName = GetCurrentMapName();
-    const TypeGroupEncounter *waterTg;
-    u8 slot;
+    u16 headerId = GetCurrentMapWildMonHeaderId();
 
-    if (mapName == NULL)
-        return SPECIES_NONE;
-    
-    waterTg = FindTypeGroupEncounter(mapName, ENCOUNTER_WATER);
-    
-    if (waterTg != NULL)
+    if (headerId != HEADER_NONE)
     {
-        slot = Random() % waterTg->typeGroupSize;
-        return waterTg->typeGroup[slot];
+        const struct WildPokemonInfo * waterMonsInfo = gWildMonHeaders[headerId].waterMonsInfo;
+
+        if (waterMonsInfo)
+            return ChooseSpecies(waterMonsInfo, WILD_AREA_WATER, ChooseWildMonIndex_WaterRock());
     }
-    
     return SPECIES_NONE;
 }
 
