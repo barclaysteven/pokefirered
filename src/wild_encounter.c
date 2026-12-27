@@ -20,6 +20,8 @@
 #include "constants/abilities.h"
 #include "constants/items.h"
 
+#define STARTER_SAFARI_ENCOUNTER_PERCENT 12
+
 #define MAX_ENCOUNTER_RATE 1600
 
 #define HEADER_NONE 0xFFFF
@@ -1023,8 +1025,23 @@ static bool8 HandleWildEncounterCooldown(u32 currMetatileAttrs)
     return FALSE;
 }
 
+// Oak's safari has no wild table, since the player has no Pokemon yet: a step
+// in its grass starts the scripted starter encounter instead.
+static bool8 TryStarterSafariEncounter(u32 currMetatileAttrs)
+{
+    if (ExtractMetatileAttribute(currMetatileAttrs, METATILE_ATTRIBUTE_ENCOUNTER_TYPE) != TILE_ENCOUNTER_LAND
+        || Random() % 100 >= STARTER_SAFARI_ENCOUNTER_PERCENT)
+        return FALSE;
+    ScriptContext_SetupScript(PalletTown_OaksSafari_EventScript_Encounter);
+    return TRUE;
+}
+
 bool8 TryStandardWildEncounter(u32 currMetatileAttrs)
 {
+    if (gSaveBlock1Ptr->location.mapGroup == MAP_GROUP(MAP_PALLET_TOWN_OAKS_SAFARI)
+        && gSaveBlock1Ptr->location.mapNum == MAP_NUM(MAP_PALLET_TOWN_OAKS_SAFARI))
+        return TryStarterSafariEncounter(currMetatileAttrs);
+
     if (!HandleWildEncounterCooldown(currMetatileAttrs))
     {
         sWildEncounterData.prevMetatileBehavior = ExtractMetatileAttribute(currMetatileAttrs, METATILE_ATTRIBUTE_BEHAVIOR);

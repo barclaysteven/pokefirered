@@ -31,6 +31,12 @@ static inline u8 GameModeScalesWildLevels(u8 mode)
     return mode == GAME_MODE_TRAINER || mode == GAME_MODE_EXPLORER;
 }
 
+// Whether the starter is caught in Oak's safari instead of picked off his table.
+static inline u8 GameModeCatchesStarter(u8 mode)
+{
+    return mode == GAME_MODE_TRAINER || mode == GAME_MODE_EXPLORER;
+}
+
 #define LAST_KANTO_SPECIES 151
 
 // Species past Kanto cannot be evolved into until the National Dex is usable.

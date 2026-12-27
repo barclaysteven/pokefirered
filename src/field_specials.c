@@ -34,6 +34,8 @@
 #include "dynamic_placeholder_text_util.h"
 #include "new_menu_helpers.h"
 #include "starter_pool.h"
+#include "game_mode_rules.h"
+#include "script_pokemon_util.h"
 #include "constants/songs.h"
 #include "constants/items.h"
 #include "constants/maps.h"
@@ -1525,6 +1527,32 @@ static u16 GetStarterSpeciesById(u16 slot)
 u16 GetStarterSpecies(void)
 {
     return GetStarterSpeciesById(VarGet(VAR_STARTER_MON));
+}
+
+bool8 IsSafariStarterMode(void)
+{
+    return GameModeCatchesStarter(gSaveBlock2Ptr->gameMode);
+}
+
+void CreateStarterSafariMon(void)
+{
+    CreateScriptedWildMon(StarterPoolSpecies(Random() % STARTER_POOL_SIZE), 5, ITEM_NONE);
+}
+
+// The caught Pokemon is the whole party, so it decides region and type.
+void SetStarterFromCaughtMon(void)
+{
+    u16 region = STARTER_REGION_KANTO;
+    u16 slot = STARTER_SLOT_GRASS;
+
+    FindStarter(GetMonData(&gPlayerParty[0], MON_DATA_SPECIES, NULL), &region, &slot);
+    VarSet(VAR_STARTER_REGION, region);
+    VarSet(VAR_STARTER_MON, slot);
+}
+
+u16 GetRivalStarterSpecies(void)
+{
+    return GetStarterSpeciesById(RivalStarterSlot(VarGet(VAR_STARTER_MON)));
 }
 
 void SetSeenMon(void)

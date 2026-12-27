@@ -6,6 +6,18 @@ PalletTown_ProfessorOaksLab_Text_RivalFedUpWithWaiting::
     .string "{RIVAL}: Gramps!\n"
     .string "I'm fed up with waiting!$"
 
+PalletTown_ProfessorOaksLab_Text_OakComeToMySafari::
+    .string "OAK: {PLAYER}, I have something\n"
+    .string "else in mind for you.\p"
+    .string "I keep a small safari of young\n"
+    .string "POKéMON. Come and catch one!\p"
+    .string "Walk through the tall grass until\n"
+    .string "one finds you.$"
+
+PalletTown_ProfessorOaksLab_Text_RivalMyTurn::
+    .string "{RIVAL}: So you caught your own?\n"
+    .string "Then I get to pick mine!$"
+
 PalletTown_ProfessorOaksLab_Text_RivalNoFairWhatAboutMe::
     .string "{RIVAL}: Hey! Gramps! No fair!\n"
     .string "What about me?$"

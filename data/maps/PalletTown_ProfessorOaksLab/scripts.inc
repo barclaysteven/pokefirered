@@ -49,6 +49,7 @@ PalletTown_ProfessorOaksLab_EventScript_ReadyPlayerForStarterScene::
 PalletTown_ProfessorOaksLab_OnFrame::
 	map_script_2 VAR_MAP_SCENE_PALLET_TOWN_PROFESSOR_OAKS_LAB, 1, PalletTown_ProfessorOaksLab_ChooseStarterScene
 	map_script_2 VAR_MAP_SCENE_PALLET_TOWN_PROFESSOR_OAKS_LAB, 7, PalletTown_ProfessorOaksLab_EventScript_EnterForNationalDexScene
+	map_script_2 VAR_MAP_SCENE_PALLET_TOWN_PROFESSOR_OAKS_LAB, 10, PalletTown_ProfessorOaksLab_EventScript_ReturnFromSafari
 	.2byte 0
 
 PalletTown_ProfessorOaksLab_EventScript_EnterForNationalDexScene:: @ 8169002 
@@ -196,6 +197,40 @@ PalletTown_ProfessorOaksLab_Movement_OakBringDexesToDeskSouth::
 	delay_4
 	step_end
 
+PalletTown_ProfessorOaksLab_EventScript_LeaveForSafari::
+	msgbox PalletTown_ProfessorOaksLab_Text_OakComeToMySafari
+	closemessage
+	warp MAP_PALLET_TOWN_OAKS_SAFARI, 26, 28
+	waitstate
+	releaseall
+	end
+
+@ Back from the safari: the rival takes the ball that beats the player's catch.
+PalletTown_ProfessorOaksLab_EventScript_ReturnFromSafari::
+	lockall
+	textcolor NPC_TEXT_COLOR_MALE
+	msgbox PalletTown_ProfessorOaksLab_Text_RivalMyTurn
+	closemessage
+	copyvar PLAYER_STARTER_NUM, VAR_STARTER_MON
+	specialvar RIVAL_STARTER_SPECIES, GetRivalStarterSpecies
+	call_if_eq PLAYER_STARTER_NUM, 0, PalletTown_ProfessorOaksLab_EventScript_RivalBallCharmander
+	call_if_eq PLAYER_STARTER_NUM, 1, PalletTown_ProfessorOaksLab_EventScript_RivalBallBulbasaur
+	call_if_eq PLAYER_STARTER_NUM, 2, PalletTown_ProfessorOaksLab_EventScript_RivalBallSquirtle
+	goto PalletTown_ProfessorOaksLab_EventScript_RivalPicksStarter
+	end
+
+PalletTown_ProfessorOaksLab_EventScript_RivalBallCharmander::
+	setvar RIVAL_STARTER_ID, LOCALID_CHARMANDER_BALL
+	return
+
+PalletTown_ProfessorOaksLab_EventScript_RivalBallBulbasaur::
+	setvar RIVAL_STARTER_ID, LOCALID_BULBASAUR_BALL
+	return
+
+PalletTown_ProfessorOaksLab_EventScript_RivalBallSquirtle::
+	setvar RIVAL_STARTER_ID, LOCALID_SQUIRTLE_BALL
+	return
+
 PalletTown_ProfessorOaksLab_ChooseStarterScene::
 	lockall
 	textcolor NPC_TEXT_COLOR_MALE
@@ -215,6 +250,8 @@ PalletTown_ProfessorOaksLab_ChooseStarterScene::
 	msgbox PalletTown_ProfessorOaksLab_Text_RivalFedUpWithWaiting
 	closemessage
 	delay 60
+	specialvar VAR_RESULT, IsSafariStarterMode
+	goto_if_eq VAR_RESULT, TRUE, PalletTown_ProfessorOaksLab_EventScript_LeaveForSafari
 	msgbox PalletTown_ProfessorOaksLab_Text_OakThreeMonsChooseOne
 	closemessage
 	delay 30

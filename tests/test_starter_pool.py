@@ -1,4 +1,5 @@
 """Checks for the starters offered in Oak's safari and the rival's answers."""
+import json
 import pathlib
 import re
 import shutil
@@ -44,8 +45,21 @@ class Pool(unittest.TestCase):
 #include <stdint.h>
 typedef uint8_t u8; typedef uint16_t u16; typedef uint32_t u32;
 #include "starter_pool.h"
+#include "game_mode_rules.h"
 int main(void)
 {
+    u32 i;
+    u16 region, slot;
+
+    assert(!GameModeCatchesStarter(GAME_MODE_NORMAL));
+    assert(GameModeCatchesStarter(GAME_MODE_TRAINER));
+    assert(GameModeCatchesStarter(GAME_MODE_EXPLORER));
+    for (i = 0; i < STARTER_POOL_SIZE; i++)
+    {
+        assert(FindStarter(StarterPoolSpecies(i), &region, &slot));
+        assert(region * STARTER_SLOT_COUNT + slot == i);
+    }
+    assert(!FindStarter(SPECIES_IVYSAUR, &region, &slot));
     assert(STARTER_REGION_KANTO == 0); /* old saves hold 0 */
     assert(RivalStarterSlot(STARTER_SLOT_GRASS) == STARTER_SLOT_FIRE);
     assert(RivalStarterSlot(STARTER_SLOT_WATER) == STARTER_SLOT_GRASS);
@@ -88,6 +102,17 @@ class RivalParties(unittest.TestCase):
             self.assertIn(re.search(r"\.trainerClass = (\w+)", block).group(1), swapped, name)
             checked += 1
         self.assertEqual(checked, 27)
+
+
+class SafariStory(unittest.TestCase):
+    def test_only_the_safari_modes_leave_the_table(self):
+        lab = (ROOT / "data/maps/PalletTown_ProfessorOaksLab/scripts.inc").read_text()
+        self.assertIn("goto_if_eq VAR_RESULT, TRUE, PalletTown_ProfessorOaksLab_EventScript_LeaveForSafari", lab)
+
+    def test_safari_has_no_way_out_but_catching(self):
+        safari = json.loads((ROOT / "data/maps/PalletTown_OaksSafari/map.json").read_text())
+        self.assertEqual(safari["warp_events"], [])
+        self.assertIsNone(safari["connections"])
 
 
 if __name__ == "__main__":

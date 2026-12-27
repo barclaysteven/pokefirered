@@ -60,6 +60,7 @@ struct TrainerBattleParameter
 };
 
 static void DoSafariBattle(void);
+static void CB2_EndStarterSafariBattle(void);
 static void DoGhostBattle(void);
 static void DoStandardWildBattle(void);
 static void CB2_EndWildBattle(void);
@@ -277,6 +278,28 @@ static void DoSafariBattle(void)
     gMain.savedCallback = CB2_EndSafariBattle;
     gBattleTypeFlags = BATTLE_TYPE_SAFARI;
     CreateBattleStartTask(GetWildBattleTransition(), 0);
+}
+
+// Oak's safari: the player has no Pokemon yet, so there is no party to check
+// for the transition and no whiteout. The script reads the outcome.
+void StartStarterSafariBattle(void)
+{
+    LockPlayerFieldControls();
+    FreezeObjectEvents();
+    StopPlayerAvatar();
+    gNumSafariBalls = 30;
+    gMain.savedCallback = CB2_EndStarterSafariBattle;
+    gBattleTypeFlags = BATTLE_TYPE_SAFARI;
+    CreateBattleStartTask(B_TRANSITION_SLICE, 0);
+}
+
+static void CB2_EndStarterSafariBattle(void)
+{
+    gNumSafariBalls = 0;
+    gSpecialVar_Result = gBattleOutcome;
+    CpuFill16(0, (void *)BG_PLTT, BG_PLTT_SIZE);
+    ResetOamRange(0, 128);
+    SetMainCallback2(CB2_ReturnToFieldContinueScriptPlayMapMusic);
 }
 
 static void DoGhostBattle(void)

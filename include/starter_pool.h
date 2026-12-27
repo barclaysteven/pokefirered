@@ -61,6 +61,33 @@ static inline u16 StarterSpecies(u16 region, u16 slot)
     return sStarterLines[region][slot][0];
 }
 
+// The species at a pool index, 0 to STARTER_POOL_SIZE - 1.
+static inline u16 StarterPoolSpecies(u16 index)
+{
+    index %= STARTER_POOL_SIZE;
+    return sStarterLines[index / STARTER_SLOT_COUNT][index % STARTER_SLOT_COUNT][0];
+}
+
+// Where a first-stage starter sits. Returns 0 for anything else.
+static inline u8 FindStarter(u16 species, u16 *region, u16 *slot)
+{
+    u32 r, s;
+
+    for (r = 0; r < STARTER_REGION_COUNT; r++)
+    {
+        for (s = 0; s < STARTER_SLOT_COUNT; s++)
+        {
+            if (sStarterLines[r][s][0] == species)
+            {
+                *region = r;
+                *slot = s;
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+
 // The slot whose type beats the player's: fire, grass, water respectively.
 static inline u8 RivalStarterSlot(u16 playerSlot)
 {

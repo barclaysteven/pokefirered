@@ -28,4 +28,9 @@ bool8 UsedPokemonCenterWarp(void);
 void QuestLog_CheckDepartingIndoorsMap(void);
 void QuestLog_TryRecordDepartedLocation(void);
 
+bool8 IsSafariStarterMode(void);
+void CreateStarterSafariMon(void);
+void SetStarterFromCaughtMon(void);
+u16 GetRivalStarterSpecies(void);
+
 #endif // GUARD_FIELD_SPECIALS_H

@@ -453,4 +453,9 @@ gSpecials::
 	def_special LoopWingFlapSound
 	def_special CreateEnemyEventMon
 	def_special IsNationalDexStoryUnlocked
+	def_special IsSafariStarterMode
+	def_special CreateStarterSafariMon
+	def_special StartStarterSafariBattle
+	def_special SetStarterFromCaughtMon
+	def_special GetRivalStarterSpecies
 gSpecialsEnd::
