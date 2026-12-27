@@ -90,18 +90,18 @@ static inline u16 RivalPartySpecies(u16 region, u16 species)
     return species;
 }
 
-// The slot of a fully evolved starter, or STARTER_SLOT_COUNT for anything else.
-static inline u8 FinalStarterSlot(u16 species)
+// The slot of a fully evolved starter the player may teach the ultimate move:
+// Kanto's, or their own region's. STARTER_SLOT_COUNT for anything else.
+static inline u8 UltimateMoveSlot(u16 region, u16 species)
 {
-    u32 region, slot;
+    u32 slot;
 
-    for (region = 0; region < STARTER_REGION_COUNT; region++)
+    for (slot = 0; slot < STARTER_SLOT_COUNT; slot++)
     {
-        for (slot = 0; slot < STARTER_SLOT_COUNT; slot++)
-        {
-            if (sStarterLines[region][slot][STARTER_STAGE_COUNT - 1] == species)
-                return slot;
-        }
+        if (sStarterLines[STARTER_REGION_KANTO][slot][STARTER_STAGE_COUNT - 1] == species)
+            return slot;
+        if (region < STARTER_REGION_COUNT && sStarterLines[region][slot][STARTER_STAGE_COUNT - 1] == species)
+            return slot;
     }
     return STARTER_SLOT_COUNT;
 }

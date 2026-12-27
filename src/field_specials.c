@@ -33,6 +33,7 @@
 #include "party_menu.h"
 #include "dynamic_placeholder_text_util.h"
 #include "new_menu_helpers.h"
+#include "starter_pool.h"
 #include "constants/songs.h"
 #include "constants/items.h"
 #include "constants/maps.h"
@@ -71,7 +72,7 @@ static void Task_SuspendListMenu(u8 taskId);
 static void Task_RedrawScrollArrowsAndWaitInput(u8 taskId);
 static void Task_CreateMenuRemoveScrollIndicatorArrowPair(u8 taskId);
 static void Task_ListMenuRemoveScrollIndicatorArrowPair(u8 taskId);
-static u16 GetStarterSpeciesById(u16 starterIdx);
+static u16 GetStarterSpeciesById(u16 slot);
 static void ChangeBoxPokemonNickname_CB(void);
 static void ChangePokemonNickname_CB(void);
 static void Task_RunPokemonLeagueLightingEffect(u8 taskId);
@@ -1516,17 +1517,9 @@ void ForcePlayerToStartSurfing(void)
     SetPlayerAvatarTransitionFlags(PLAYER_AVATAR_FLAG_SURFING);
 }
 
-static const u16 sStarterSpecies[] = {
-    SPECIES_BULBASAUR,
-    SPECIES_SQUIRTLE,
-    SPECIES_CHARMANDER
-};
-
-static u16 GetStarterSpeciesById(u16 idx)
+static u16 GetStarterSpeciesById(u16 slot)
 {
-    if (idx >= NELEMS(sStarterSpecies))
-        idx = 0;
-    return sStarterSpecies[idx];
+    return StarterSpecies(VarGet(VAR_STARTER_REGION), slot);
 }
 
 u16 GetStarterSpecies(void)
@@ -2210,12 +2203,6 @@ void StopPokemonLeagueLightingEffectTask(void)
     }
 }
 
-static const u8 sCapeBrinkCompatibleSpecies[] = {
-    SPECIES_VENUSAUR,
-    SPECIES_CHARIZARD,
-    SPECIES_BLASTOISE
-};
-
 bool8 CapeBrinkGetMoveToTeachLeadPokemon(void)
 {
     // Returns:
@@ -2228,16 +2215,11 @@ bool8 CapeBrinkGetMoveToTeachLeadPokemon(void)
     u8 leadMonSlot = GetLeadMonIndex();
     u8 i;
     gSpecialVar_0x8007 = leadMonSlot;
-    for (i = 0; i < NELEMS(sCapeBrinkCompatibleSpecies); i++)
-    {
-        if (GetMonData(&gPlayerParty[leadMonSlot], MON_DATA_SPECIES_OR_EGG, NULL) == sCapeBrinkCompatibleSpecies[i])
-        {
-            tutorMonId = i;
-            break;
-        }
-    }
-    if (i == NELEMS(sCapeBrinkCompatibleSpecies) || GetMonData(&gPlayerParty[leadMonSlot], MON_DATA_FRIENDSHIP) != 255)
+    i = UltimateMoveSlot(VarGet(VAR_STARTER_REGION), GetMonData(&gPlayerParty[leadMonSlot], MON_DATA_SPECIES_OR_EGG, NULL));
+    if (i == STARTER_SLOT_COUNT || GetMonData(&gPlayerParty[leadMonSlot], MON_DATA_FRIENDSHIP) != 255)
         return FALSE;
+    // The tutor order below is grass, fire, water.
+    tutorMonId = (i == STARTER_SLOT_GRASS) ? 0 : (i == STARTER_SLOT_FIRE) ? 1 : 2;
     if (tutorMonId == 0)
     {
         StringCopy(gStringVar2, gMoveNames[MOVE_FRENZY_PLANT]);

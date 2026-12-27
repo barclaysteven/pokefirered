@@ -57,6 +57,7 @@
 #include "tm_case.h"
 #include "trade.h"
 #include "union_room.h"
+#include "starter_pool.h"
 #include "constants/battle.h"
 #include "constants/easy_chat.h"
 #include "constants/field_effects.h"
@@ -1909,20 +1910,11 @@ static bool8 CanLearnTutorMove(u16 species, u8 tutor)
     switch (tutor)
     {
     case TUTOR_MOVE_FRENZY_PLANT:
-        if (species == SPECIES_VENUSAUR)
-            return TRUE;
-        else
-            return FALSE;
+        return UltimateMoveSlot(VarGet(VAR_STARTER_REGION), species) == STARTER_SLOT_GRASS;
     case TUTOR_MOVE_BLAST_BURN:
-        if (species == SPECIES_CHARIZARD)
-            return TRUE;
-        else
-            return FALSE;
+        return UltimateMoveSlot(VarGet(VAR_STARTER_REGION), species) == STARTER_SLOT_FIRE;
     case TUTOR_MOVE_HYDRO_CANNON:
-        if (species == SPECIES_BLASTOISE)
-            return TRUE;
-        else
-            return FALSE;
+        return UltimateMoveSlot(VarGet(VAR_STARTER_REGION), species) == STARTER_SLOT_WATER;
     default:
         if (sTutorLearnsets[species] & (1 << tutor))
             return TRUE;
