@@ -21,7 +21,8 @@
 *.id0
 *.id1
 *.id2
-*.latfont
+*.hwlatfont
+*.fwlatfont
 *.lz
 *.map
 *.nam
@@ -62,3 +63,8 @@ prefabs.json
 .vscode/*.*
 *.js
 *.sym
+build-cmake-*/
+.cache/
+CMakeLists.txt
+compile_commands.json
+.porydaw/
