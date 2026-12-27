@@ -52,7 +52,7 @@ class ModeRules(unittest.TestCase):
         program = r"""
 #include <assert.h>
 #include <stdint.h>
-typedef uint8_t u8; typedef uint32_t u32;
+typedef uint8_t u8; typedef uint16_t u16; typedef uint32_t u32;
 #include "game_mode_rules.h"
 int main(void)
 {

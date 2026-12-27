@@ -1,6 +1,7 @@
 #define IS_POKEMON_C
 
 #include "global.h"
+#include "game_mode_rules.h"
 #include "gflib.h"
 #include "random.h"
 #include "text.h"
@@ -5149,6 +5150,11 @@ u16 GetEvolutionTargetSpecies(struct Pokemon *mon, u8 type, u16 evolutionItem)
         }
         break;
     }
+
+    // Checked here so a locked evolution never starts, whether it would come
+    // from a level, friendship, a stone or a trade.
+    if (EvolutionIsLocked(targetSpecies, IsNationalPokedexEnabled()))
+        targetSpecies = SPECIES_NONE;
 
     return targetSpecies;
 }

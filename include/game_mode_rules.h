@@ -3,7 +3,7 @@
 
 // The mode chosen during Professor Oak's intro, and what each one changes.
 // No game state, so tests/ can compile this on the host.
-// Include after u8/u32 are defined.
+// Include after u8/u16/u32 are defined.
 
 enum
 {
@@ -29,6 +29,14 @@ static inline u8 GameModeHasEarlyNationalDex(u8 mode)
 static inline u8 GameModeScalesWildLevels(u8 mode)
 {
     return mode == GAME_MODE_TRAINER || mode == GAME_MODE_EXPLORER;
+}
+
+#define LAST_KANTO_SPECIES 151
+
+// Species past Kanto cannot be evolved into until the National Dex is usable.
+static inline u8 EvolutionIsLocked(u16 targetSpecies, u8 hasNationalDex)
+{
+    return !hasNationalDex && targetSpecies > LAST_KANTO_SPECIES;
 }
 
 #endif // GUARD_GAME_MODE_RULES_H
