@@ -9,37 +9,90 @@ import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 HEADER = (ROOT / "include/starter_pool.h").read_text()
-BEATS = {"TYPE_FIRE": "TYPE_GRASS", "TYPE_GRASS": "TYPE_WATER", "TYPE_WATER": "TYPE_FIRE"}
-SLOT_TYPE = {"GRASS": "TYPE_GRASS", "WATER": "TYPE_WATER", "FIRE": "TYPE_FIRE"}
+# defender type -> attacking types that are super effective against it
+WEAK_TO = {
+    "NORMAL": "FIGHTING", "FIRE": "WATER GROUND ROCK", "WATER": "ELECTRIC GRASS",
+    "GRASS": "FIRE ICE POISON FLYING BUG", "ELECTRIC": "GROUND", "ICE": "FIRE FIGHTING ROCK STEEL",
+    "FIGHTING": "FLYING PSYCHIC", "POISON": "GROUND PSYCHIC", "GROUND": "WATER GRASS ICE",
+    "FLYING": "ELECTRIC ICE ROCK", "PSYCHIC": "BUG GHOST DARK", "BUG": "FIRE FLYING ROCK",
+    "ROCK": "WATER GRASS FIGHTING GROUND STEEL", "GHOST": "GHOST DARK", "DRAGON": "ICE DRAGON",
+    "DARK": "FIGHTING BUG", "STEEL": "FIRE FIGHTING GROUND",
+}
+RESISTS = {
+    "FIRE": "FIRE GRASS ICE BUG STEEL", "WATER": "FIRE WATER ICE STEEL", "ICE": "ICE",
+    "GROUND": "POISON ROCK ELECTRIC", "FLYING": "GRASS FIGHTING BUG GROUND",
+    "PSYCHIC": "FIGHTING PSYCHIC", "STEEL": "NORMAL GRASS ICE FLYING PSYCHIC BUG ROCK DRAGON STEEL POISON",
+}
+IMMUNE = {"FLYING": "GROUND", "STEEL": "POISON", "DARK": "PSYCHIC", "GHOST": "NORMAL FIGHTING"}
 
 
-def lines():
-    """[(slot, [three species]), ...] for every region, in table order."""
-    rows = re.findall(r"\[STARTER_SLOT_(\w+)\]\s*= \{(SPECIES_[^}]*)\}", HEADER)
-    return [(slot, [s.strip() for s in species.split(",")]) for slot, species in rows]
+def read(path):
+    return (ROOT / path).read_text()
 
 
-def first_type(species):
-    info = (ROOT / "src/data/pokemon/species_info.h").read_text()
+def table(name):
+    body = HEADER[HEADER.index(name):]
+    return re.findall(r"SPECIES_\w+", body[:body.index("\n};")])
+
+
+def types(species):
+    info = read("src/data/pokemon/species_info.h")
     block = info[info.index(f"[{species}] ="):]
-    return re.search(r"\.types = \{(\w+)", block).group(1)
+    pair = re.search(r"\.types = \{TYPE_(\w+), TYPE_(\w+)\}", block).groups()
+    return set(pair)
+
+
+def effectiveness(attack, defender):
+    result = 1.0
+    for kind in types(defender):
+        if attack in IMMUNE.get(kind, "").split():
+            return 0.0
+        if attack in WEAK_TO[kind].split():
+            result *= 2
+        if attack in RESISTS.get(kind, "").split():
+            result /= 2
+    return result
+
+
+def attacks_at_level_5(species):
+    pointers = read("src/data/pokemon/level_up_learnset_pointers.h")
+    name = re.search(rf"\[{species}\]\s*=\s*(\w+)", pointers).group(1)
+    learnsets = read("src/data/pokemon/level_up_learnsets.h")
+    body = learnsets[learnsets.index(name + "[]"):]
+    body = body[:body.index("LEVEL_UP_END")]
+    known = [m for level, m in re.findall(r"LEVEL_UP_MOVE\(\s*(\d+),\s*(\w+)\)", body) if int(level) <= 5][-4:]
+    moves = read("src/data/battle_moves.h")
+    return [m for m in known if int(re.search(r"\.power = (\d+)", moves[moves.index(f"[{m}] ="):]).group(1))]
 
 
 class Pool(unittest.TestCase):
-    def test_nine_lines_matching_their_slot_type(self):
-        self.assertEqual(len(lines()), 9)
-        self.assertEqual(len({s for _, line in lines() for s in line}), 27)
-        for slot, line in lines():
-            for species in line:
-                self.assertEqual(first_type(species), SLOT_TYPE[slot], species)
+    def test_two_species_of_each_row_type(self):
+        pool = table("sStarterPool[")
+        self.assertEqual(len(set(pool)), 34)
+        order = ("NORMAL FIRE WATER GRASS ELECTRIC ICE FIGHTING POISON GROUND FLYING "
+                 "PSYCHIC BUG GEODUDE GHOST DRAGON DARK STEEL").replace("GEODUDE", "ROCK").split()
+        for row, kind in enumerate(order):
+            for species in pool[2 * row:2 * row + 2]:
+                # Taillow is Normal/Flying and Gligar Ground/Flying: either type counts.
+                self.assertIn(kind, types(species), species)
+
+    def test_rival_advantage_except_the_known_neutral_picks(self):
+        # The counters are chosen per type, so a row's second species can dodge
+        # its counter. Changing that list means the pool or counters changed.
+        pool, counters = table("sStarterPool["), table("sRivalCounter[")
+        neutral = [s for i, s in enumerate(pool)
+                   if max(effectiveness(kind, s) for kind in types(counters[i // 2])) < 2]
+        self.assertEqual(neutral, ["SPECIES_SNORUNT", "SPECIES_GLIGAR", "SPECIES_POOCHYENA", "SPECIES_BELDUM"])
+
+    def test_every_starter_can_attack(self):
+        tackled = {"SPECIES_ABRA", "SPECIES_RALTS"}
+        for species in set(table("sStarterPool[") + table("sRivalCounter[")):
+            self.assertEqual(not attacks_at_level_5(species), species in tackled, species)
 
     def test_host_rules(self):
         cc = shutil.which("cc")
         if cc is None:
             self.skipTest("no host C compiler")
-        types = {"GRASS": "TYPE_GRASS", "WATER": "TYPE_WATER", "FIRE": "TYPE_FIRE"}
-        for player, rival in (("GRASS", "FIRE"), ("WATER", "GRASS"), ("FIRE", "WATER")):
-            self.assertEqual(BEATS[types[rival]], types[player])
         program = r"""
 #include <assert.h>
 #include <stdint.h>
@@ -48,33 +101,40 @@ typedef uint8_t u8; typedef uint16_t u16; typedef uint32_t u32;
 #include "game_mode_rules.h"
 int main(void)
 {
-    u32 i;
-    u16 region, slot;
+    u32 type, option;
+    u16 id;
 
     assert(!GameModeCatchesStarter(GAME_MODE_NORMAL));
     assert(GameModeCatchesStarter(GAME_MODE_TRAINER));
     assert(GameModeCatchesStarter(GAME_MODE_EXPLORER));
-    for (i = 0; i < STARTER_POOL_SIZE; i++)
+    for (type = 0; type < STARTER_TYPE_COUNT; type++)
     {
-        assert(FindStarter(StarterPoolSpecies(i), &region, &slot));
-        assert(region * STARTER_SLOT_COUNT + slot == i);
+        for (option = 0; option < STARTER_OPTION_COUNT; option++)
+        {
+            id = StarterCatchId(sStarterPool[type][option]);
+            assert(IsStarterCatchId(id));
+            assert(StarterSpecies(id, 0) == sStarterPool[type][option]);
+            assert(RivalLineForCatch(id) != 0); /* every counter has a line */
+            assert(RivalLineForCatch(id)->stages[0] == sRivalCounter[type]);
+        }
     }
-    assert(!FindStarter(SPECIES_IVYSAUR, &region, &slot));
-    assert(STARTER_REGION_KANTO == 0); /* old saves hold 0 */
-    assert(RivalStarterSlot(STARTER_SLOT_GRASS) == STARTER_SLOT_FIRE);
-    assert(RivalStarterSlot(STARTER_SLOT_WATER) == STARTER_SLOT_GRASS);
-    assert(RivalStarterSlot(STARTER_SLOT_FIRE) == STARTER_SLOT_WATER);
-    assert(StarterSpecies(STARTER_REGION_JOHTO, STARTER_SLOT_FIRE) == SPECIES_CYNDAQUIL);
-    assert(StarterSpecies(99, 99) == SPECIES_BULBASAUR);
-    assert(RivalPartySpecies(STARTER_REGION_KANTO, SPECIES_CHARIZARD) == SPECIES_CHARIZARD);
-    assert(RivalPartySpecies(STARTER_REGION_HOENN, SPECIES_CHARMELEON) == SPECIES_COMBUSKEN);
-    assert(RivalPartySpecies(STARTER_REGION_JOHTO, SPECIES_BLASTOISE) == SPECIES_FERALIGATR);
-    assert(RivalPartySpecies(STARTER_REGION_JOHTO, SPECIES_PIDGEY) == SPECIES_PIDGEY);
-    assert(RivalPartySpecies(99, SPECIES_SQUIRTLE) == SPECIES_SQUIRTLE);
-    assert(UltimateMoveSlot(STARTER_REGION_HOENN, SPECIES_SCEPTILE) == STARTER_SLOT_GRASS);
-    assert(UltimateMoveSlot(STARTER_REGION_HOENN, SPECIES_CHARIZARD) == STARTER_SLOT_FIRE);
-    assert(UltimateMoveSlot(STARTER_REGION_KANTO, SPECIES_SCEPTILE) == STARTER_SLOT_COUNT);
-    assert(UltimateMoveSlot(STARTER_REGION_JOHTO, SPECIES_CHIKORITA) == STARTER_SLOT_COUNT);
+    assert(StarterCatchId(SPECIES_PIDGEY) == 0);
+    /* No catch, as in Normal mode and older saves: nothing changes. */
+    assert(StarterSpecies(0, STARTER_SLOT_FIRE) == SPECIES_CHARMANDER);
+    assert(RivalPartySpecies(0, SPECIES_BLASTOISE) == SPECIES_BLASTOISE);
+    assert(RivalPartySpecies(999, SPECIES_SQUIRTLE) == SPECIES_SQUIRTLE);
+    /* The stage carries over whichever Kanto line the party was written with. */
+    id = StarterCatchId(SPECIES_MAKUHITA);
+    assert(RivalPartySpecies(id, SPECIES_SQUIRTLE) == SPECIES_ABRA);
+    assert(RivalPartySpecies(id, SPECIES_CHARIZARD) == SPECIES_ALAKAZAM);
+    assert(RivalPartySpecies(id, SPECIES_PIDGEY) == SPECIES_PIDGEY);
+    assert(RivalPartySpecies(StarterCatchId(SPECIES_MAREEP), SPECIES_VENUSAUR) == SPECIES_DONPHAN);
+    assert(StarterNeedsTackle(SPECIES_ABRA) && StarterNeedsTackle(SPECIES_RALTS));
+    assert(!StarterNeedsTackle(SPECIES_EEVEE));
+    assert(UltimateMoveSlot(StarterCatchId(SPECIES_TREECKO), SPECIES_SCEPTILE) == STARTER_SLOT_GRASS);
+    assert(UltimateMoveSlot(StarterCatchId(SPECIES_TREECKO), SPECIES_CHARIZARD) == STARTER_SLOT_FIRE);
+    assert(UltimateMoveSlot(0, SPECIES_SCEPTILE) == STARTER_SLOT_COUNT);
+    assert(UltimateMoveSlot(StarterCatchId(SPECIES_EEVEE), SPECIES_SWAMPERT) == STARTER_SLOT_COUNT);
     return 0;
 }
 """
@@ -91,7 +151,7 @@ class RivalParties(unittest.TestCase):
         # A Kanto starter on the rival under another class would not be swapped.
         trainers = (ROOT / "src/data/trainers.h").read_text()
         parties = (ROOT / "src/data/trainer_parties.h").read_text()
-        kanto = {s for _, line in lines()[:3] for s in line}
+        kanto = set(table("sKantoStarterLines["))
         swapped = {"TRAINER_CLASS_RIVAL_EARLY", "TRAINER_CLASS_RIVAL_LATE", "TRAINER_CLASS_CHAMPION"}
         checked = 0
         for name, block in re.findall(r"\[(TRAINER_(?:RIVAL|CHAMPION)_\w+)\] = \{(.*?)\n    \}", trainers, re.S):

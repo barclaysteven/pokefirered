@@ -1910,11 +1910,11 @@ static bool8 CanLearnTutorMove(u16 species, u8 tutor)
     switch (tutor)
     {
     case TUTOR_MOVE_FRENZY_PLANT:
-        return UltimateMoveSlot(VarGet(VAR_STARTER_REGION), species) == STARTER_SLOT_GRASS;
+        return UltimateMoveSlot(VarGet(VAR_STARTER_CATCH), species) == STARTER_SLOT_GRASS;
     case TUTOR_MOVE_BLAST_BURN:
-        return UltimateMoveSlot(VarGet(VAR_STARTER_REGION), species) == STARTER_SLOT_FIRE;
+        return UltimateMoveSlot(VarGet(VAR_STARTER_CATCH), species) == STARTER_SLOT_FIRE;
     case TUTOR_MOVE_HYDRO_CANNON:
-        return UltimateMoveSlot(VarGet(VAR_STARTER_REGION), species) == STARTER_SLOT_WATER;
+        return UltimateMoveSlot(VarGet(VAR_STARTER_CATCH), species) == STARTER_SLOT_WATER;
     default:
         if (sTutorLearnsets[species] & (1 << tutor))
             return TRUE;

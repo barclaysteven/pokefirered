@@ -1521,7 +1521,7 @@ void ForcePlayerToStartSurfing(void)
 
 static u16 GetStarterSpeciesById(u16 slot)
 {
-    return StarterSpecies(VarGet(VAR_STARTER_REGION), slot);
+    return StarterSpecies(VarGet(VAR_STARTER_CATCH), slot);
 }
 
 u16 GetStarterSpecies(void)
@@ -1534,25 +1534,50 @@ bool8 IsSafariStarterMode(void)
     return GameModeCatchesStarter(gSaveBlock2Ptr->gameMode);
 }
 
-void CreateStarterSafariMon(void)
+bool8 IsStarterSafariMap(void)
 {
-    CreateScriptedWildMon(StarterPoolSpecies(Random() % STARTER_POOL_SIZE), 5, ITEM_NONE);
+    return gSaveBlock1Ptr->location.mapGroup == MAP_GROUP(MAP_PALLET_TOWN_OAKS_SAFARI)
+        && gSaveBlock1Ptr->location.mapNum == MAP_NUM(MAP_PALLET_TOWN_OAKS_SAFARI);
 }
 
-// The caught Pokemon is the whole party, so it decides region and type.
+// Whose catch and flee rates a safari battle uses. The starter safari treats
+// every species alike: Beldum's own rate would make it impossible to catch.
+u16 SafariRateSpecies(u16 species)
+{
+    return IsStarterSafariMap() ? SPECIES_CHARMANDER : species;
+}
+
+void GiveStarterTackle(struct Pokemon *mon)
+{
+    if (StarterNeedsTackle(GetMonData(mon, MON_DATA_SPECIES, NULL)))
+        GiveMoveToMon(mon, MOVE_TACKLE);
+}
+
+void CreateStarterSafariMon(void)
+{
+    u16 type = Random() % STARTER_TYPE_COUNT;
+
+    CreateScriptedWildMon(sStarterPool[type][Random() % STARTER_OPTION_COUNT], 5, ITEM_NONE);
+}
+
+// The caught Pokemon is the whole party. It decides the rival's starter, and
+// the rival's starter decides which of the rival's teams to use.
 void SetStarterFromCaughtMon(void)
 {
-    u16 region = STARTER_REGION_KANTO;
-    u16 slot = STARTER_SLOT_GRASS;
+    u16 id = StarterCatchId(GetMonData(&gPlayerParty[0], MON_DATA_SPECIES, NULL));
+    const struct RivalLine *line = RivalLineForCatch(id);
 
-    FindStarter(GetMonData(&gPlayerParty[0], MON_DATA_SPECIES, NULL), &region, &slot);
-    VarSet(VAR_STARTER_REGION, region);
-    VarSet(VAR_STARTER_MON, slot);
+    VarSet(VAR_STARTER_CATCH, id);
+    if (line != NULL)
+        VarSet(VAR_STARTER_MON, line->teamSlot);
+    GiveStarterTackle(&gPlayerParty[0]);
 }
 
 u16 GetRivalStarterSpecies(void)
 {
-    return GetStarterSpeciesById(RivalStarterSlot(VarGet(VAR_STARTER_MON)));
+    const struct RivalLine *line = RivalLineForCatch(VarGet(VAR_STARTER_CATCH));
+
+    return line != NULL ? line->stages[0] : SPECIES_NONE;
 }
 
 void SetSeenMon(void)
@@ -2243,7 +2268,7 @@ bool8 CapeBrinkGetMoveToTeachLeadPokemon(void)
     u8 leadMonSlot = GetLeadMonIndex();
     u8 i;
     gSpecialVar_0x8007 = leadMonSlot;
-    i = UltimateMoveSlot(VarGet(VAR_STARTER_REGION), GetMonData(&gPlayerParty[leadMonSlot], MON_DATA_SPECIES_OR_EGG, NULL));
+    i = UltimateMoveSlot(VarGet(VAR_STARTER_CATCH), GetMonData(&gPlayerParty[leadMonSlot], MON_DATA_SPECIES_OR_EGG, NULL));
     if (i == STARTER_SLOT_COUNT || GetMonData(&gPlayerParty[leadMonSlot], MON_DATA_FRIENDSHIP) != 255)
         return FALSE;
     // The tutor order below is grass, fire, water.

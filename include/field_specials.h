@@ -30,6 +30,9 @@ void QuestLog_TryRecordDepartedLocation(void);
 
 bool8 IsSafariStarterMode(void);
 void CreateStarterSafariMon(void);
+bool8 IsStarterSafariMap(void);
+u16 SafariRateSpecies(u16 species);
+void GiveStarterTackle(struct Pokemon *mon);
 void SetStarterFromCaughtMon(void);
 u16 GetRivalStarterSpecies(void);
 

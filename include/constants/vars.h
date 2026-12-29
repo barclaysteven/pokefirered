@@ -99,7 +99,7 @@
 #define VAR_RESET_RTC_ENABLE               0x4032
 #define VAR_ENIGMA_BERRY_AVAILABLE         0x4033
 
-#define VAR_STARTER_REGION                 0x4034 // STARTER_REGION_*, 0 (Kanto) in Normal mode
+#define VAR_STARTER_CATCH                  0x4034 // safari catch id, see starter_pool.h. 0 in Normal mode
 #define VAR_RESORT_GOREGEOUS_STEP_COUNTER  0x4035
 #define VAR_RESORT_GORGEOUS_REQUESTED_MON  0x4036
 #define VAR_PC_BOX_TO_SEND_MON             0x4037

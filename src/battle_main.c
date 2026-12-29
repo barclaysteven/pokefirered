@@ -8,6 +8,7 @@
 #include "battle_main.h"
 #include "battle_message.h"
 #include "starter_pool.h"
+#include "field_specials.h"
 #include "battle_scripts.h"
 #include "battle_setup.h"
 #include "berry.h"
@@ -1537,18 +1538,25 @@ static void SpriteCB_UnusedDebugSprite_Step(struct Sprite *sprite)
     }
 }
 
-// The rival's starter line comes from the same region as the player's.
-static u16 TrainerMonSpecies(u16 trainerNum, u16 species)
+// After a safari catch, the rival's starter answers what the player caught.
+static bool8 IsRivalTrainer(u16 trainerNum)
 {
     switch (gTrainers[trainerNum].trainerClass)
     {
     case TRAINER_CLASS_RIVAL_EARLY:
     case TRAINER_CLASS_RIVAL_LATE:
     case TRAINER_CLASS_CHAMPION:
-        return RivalPartySpecies(VarGet(VAR_STARTER_REGION), species);
+        return TRUE;
     default:
-        return species;
+        return FALSE;
     }
+}
+
+static u16 TrainerMonSpecies(u16 trainerNum, u16 species)
+{
+    if (!IsRivalTrainer(trainerNum))
+        return species;
+    return RivalPartySpecies(VarGet(VAR_STARTER_CATCH), species);
 }
 
 static u8 CreateNPCTrainerParty(struct Pokemon *party, u16 trainerNum)
@@ -1649,6 +1657,8 @@ static u8 CreateNPCTrainerParty(struct Pokemon *party, u16 trainerNum)
                 break;
             }
             }
+            if (IsRivalTrainer(trainerNum) && IsStarterCatchId(VarGet(VAR_STARTER_CATCH)))
+                GiveStarterTackle(&party[i]);
         }
 
         gBattleTypeFlags |= gTrainers[trainerNum].doubleBattle;
@@ -2301,8 +2311,8 @@ static void BattleStartClearSetData(void)
     gBattleStruct->runTries = 0;
     gBattleStruct->safariRockThrowCounter = 0;
     gBattleStruct->safariBaitThrowCounter = 0;
-    *(&gBattleStruct->safariCatchFactor) = gSpeciesInfo[GetMonData(&gEnemyParty[0], MON_DATA_SPECIES)].catchRate * 100 / 1275;
-    *(&gBattleStruct->safariEscapeFactor) = gSpeciesInfo[GetMonData(&gEnemyParty[0], MON_DATA_SPECIES)].safariZoneFleeRate * 100 / 1275;
+    *(&gBattleStruct->safariCatchFactor) = gSpeciesInfo[SafariRateSpecies(GetMonData(&gEnemyParty[0], MON_DATA_SPECIES))].catchRate * 100 / 1275;
+    *(&gBattleStruct->safariEscapeFactor) = gSpeciesInfo[SafariRateSpecies(GetMonData(&gEnemyParty[0], MON_DATA_SPECIES))].safariZoneFleeRate * 100 / 1275;
     if (gBattleStruct->safariEscapeFactor <= 1)
         gBattleStruct->safariEscapeFactor = 2;
     gBattleStruct->wildVictorySong = 0;
@@ -4361,7 +4371,7 @@ static void HandleAction_WatchesCarefully(void)
         --gBattleStruct->safariRockThrowCounter;
         if (gBattleStruct->safariRockThrowCounter == 0)
         {
-            *(&gBattleStruct->safariCatchFactor) = gSpeciesInfo[GetMonData(gEnemyParty, MON_DATA_SPECIES)].catchRate * 100 / 1275;
+            *(&gBattleStruct->safariCatchFactor) = gSpeciesInfo[SafariRateSpecies(GetMonData(gEnemyParty, MON_DATA_SPECIES))].catchRate * 100 / 1275;
             gBattleCommunication[MULTISTRING_CHOOSER] = B_MSG_MON_WATCHING;
         }
         else

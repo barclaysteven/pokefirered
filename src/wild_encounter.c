@@ -3,6 +3,7 @@
 #include "wild_encounter.h"
 #include "type_encounter_rules.h"
 #include "game_mode_rules.h"
+#include "field_specials.h"
 #include "battle.h"
 #include "event_data.h"
 #include "fieldmap.h"
@@ -1038,8 +1039,7 @@ static bool8 TryStarterSafariEncounter(u32 currMetatileAttrs)
 
 bool8 TryStandardWildEncounter(u32 currMetatileAttrs)
 {
-    if (gSaveBlock1Ptr->location.mapGroup == MAP_GROUP(MAP_PALLET_TOWN_OAKS_SAFARI)
-        && gSaveBlock1Ptr->location.mapNum == MAP_NUM(MAP_PALLET_TOWN_OAKS_SAFARI))
+    if (IsStarterSafariMap())
         return TryStarterSafariEncounter(currMetatileAttrs);
 
     if (!HandleWildEncounterCooldown(currMetatileAttrs))
